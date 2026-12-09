@@ -1088,9 +1088,15 @@
     if (taxNoteEl) {
       if (activeRegion.taxLabel) {
         taxNoteEl.classList.remove("hidden");
-        taxNoteEl.innerHTML = isId
-          ? `ⓘ Harga coret adalah estimasi harga Store resmi (termasuk ${escapeHtml(activeRegion.taxLabel)}). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">Tanpa Pajak Tambahan</span>).`
-          : `ⓘ Crossed-out price reflects the official store estimate (incl. ${escapeHtml(activeRegion.taxLabel)}). Zwush Store prices are net (<span class="text-emerald-400 font-semibold">No Extra Tax</span>).`;
+        if (activeRegion.taxMode === "inclusive") {
+          taxNoteEl.innerHTML = isId
+            ? `ⓘ Harga coret Store resmi sudah termasuk pajak digital (${escapeHtml(activeRegion.taxLabel)}). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">Tanpa Pajak Tambahan</span>).`
+            : `ⓘ Crossed-out official store prices already include local digital tax (${escapeHtml(activeRegion.taxLabel)}). Zwush Store prices are net (<span class="text-emerald-400 font-semibold">No Extra Tax</span>).`;
+        } else {
+          taxNoteEl.innerHTML = isId
+            ? `ⓘ Harga coret adalah estimasi harga Store resmi (termasuk ${escapeHtml(activeRegion.taxLabel)}). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">Tanpa Pajak Tambahan</span>).`
+            : `ⓘ Crossed-out price reflects the official store estimate (incl. ${escapeHtml(activeRegion.taxLabel)}). Zwush Store prices are net (<span class="text-emerald-400 font-semibold">No Extra Tax</span>).`;
+        }
       } else {
         taxNoteEl.classList.add("hidden");
         taxNoteEl.textContent = "";
@@ -1177,6 +1183,7 @@
         : "Select an item below to compare the official in-game Minecoins store price against Zwush Store direct gifting price."
     );
 
+    mapText("cmpTaxLabel", "Pajak Digital", "Digital Tax");
     const taxRow = document.getElementById("cmpTaxRow");
     if (taxRow) {
       taxRow.classList.toggle("hidden", !activeRegion.taxLabel);
@@ -1561,11 +1568,17 @@
       const cmpTaxEl = document.getElementById("cmpOfficialTax");
       const cmpZwushTaxEl = document.getElementById("cmpZwushTax");
       if (cmpTaxEl) {
-        cmpTaxEl.textContent = cp.taxLabel ? `+ ${formatServerMoney(cp.officialTaxDisplay, cp.currency)} (${cp.taxLabel})` : "-";
+        if (cp.taxLabel && cp.officialTaxDisplay > 0) {
+          cmpTaxEl.textContent = cp.taxMode === "inclusive"
+            ? `${formatServerMoney(cp.officialTaxDisplay, cp.currency)} (${cp.taxLabel} incl.)`
+            : `+ ${formatServerMoney(cp.officialTaxDisplay, cp.currency)} (${cp.taxLabel})`;
+        } else {
+          cmpTaxEl.textContent = "-";
+        }
       }
       if (cmpZwushTaxEl) {
         cmpZwushTaxEl.textContent = cp.taxLabel
-          ? (isId ? "Rp 0 (Bebas Pajak)" : "0 (No Tax)")
+          ? (isId ? "Rp 0 (Bebas Pajak)" : `${formatServerMoney(0, cp.currency)} (No Tax)`)
           : "-";
       }
       document.getElementById("cmpOfficialTotal").textContent = formatServerMoney(cp.officialTotalDisplay, cp.currency);
