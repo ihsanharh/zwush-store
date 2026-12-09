@@ -6043,15 +6043,19 @@
     initScrollReveal();
     setInterval(rotateLiveFeed, 4500);
 
-    const gtSetupInput = document.getElementById("gtSetupInput");
-    if (gtSetupInput) {
-      gtSetupInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          saveInitialGamertag();
-        }
+    const bindEnterKey = (el, handler, options) => {
+      if (!el) return;
+      const allowShiftNewline = Boolean(options && options.allowShiftNewline);
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+        if (allowShiftNewline && e.shiftKey) return;
+        e.preventDefault();
+        handler(e);
       });
-    }
+    };
+
+    const gtSetupInput = document.getElementById("gtSetupInput");
+    bindEnterKey(gtSetupInput, saveInitialGamertag);
 
     const mobileToggleBtn = document.getElementById("mobileMenuToggleBtn");
     const mobileDrawer = document.getElementById("mobileNavDrawer");
@@ -6081,6 +6085,13 @@
           renderCatalog();
         }, 140);
       });
+      bindEnterKey(catalogSearch, () => {
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        catalogSearchQuery = catalogSearch.value;
+        currentCatalogPage = 1;
+        renderCatalog();
+        catalogSearch.blur();
+      });
     }
 
     renderCatalogSortDropdown();
@@ -6095,14 +6106,64 @@
           renderModalPickerList(val);
         }, 100);
       });
+      bindEnterKey(modalPickerSearch, () => {
+        if (modalPickerDebounceTimer) clearTimeout(modalPickerDebounceTimer);
+        renderModalPickerList(modalPickerSearch.value);
+        const firstBtn = document.querySelector("#modalPickerList button");
+        if (firstBtn) firstBtn.click();
+      });
     }
+
+    const submitCheckoutIfReady = () => {
+      if (!document.getElementById("createQrisOrderBtn")?.disabled) {
+        openGamertagConfirmModal();
+      }
+    };
 
     const modalGamertag = document.getElementById("modalGamertag");
     if (modalGamertag) {
       modalGamertag.addEventListener("input", () => {
         updateModalPriceSummary();
       });
+      bindEnterKey(modalGamertag, submitCheckoutIfReady);
     }
+
+    const modalWhatsappInput = document.getElementById("modalWhatsappInput");
+    bindEnterKey(modalWhatsappInput, submitCheckoutIfReady);
+
+    const modalVoucherInput = document.getElementById("modalVoucherInput");
+    bindEnterKey(modalVoucherInput, () => {
+      if (modalVoucherInput.value.trim()) {
+        applyVoucherCode();
+      } else {
+        submitCheckoutIfReady();
+      }
+    });
+
+    const retryGamertagInput = document.getElementById("retryGamertagInput");
+    bindEnterKey(retryGamertagInput, () => {
+      if (!document.getElementById("retryGamertagSubmitBtn")?.disabled) {
+        submitRetryGamertag();
+      }
+    });
+
+    const exchangeItemSearch = document.getElementById("exchangeItemSearch");
+    bindEnterKey(exchangeItemSearch, () => {
+      if (exchangeSearchDebounceTimer) clearTimeout(exchangeSearchDebounceTimer);
+      renderExchangeItemList();
+      exchangeItemSearch.blur();
+    });
+
+    const buyerCancelReasonInput = document.getElementById("buyerCancelReasonInput");
+    bindEnterKey(
+      buyerCancelReasonInput,
+      () => {
+        if (!document.getElementById("buyerCancelConfirmBtn")?.disabled) {
+          submitBuyerPaidCancel();
+        }
+      },
+      { allowShiftNewline: true }
+    );
 
     const closeHistBtn = document.getElementById("closeHistoryModal");
     const searchHistBtn = document.getElementById("searchHistoryBtn");
@@ -6110,14 +6171,7 @@
 
     if (closeHistBtn) closeHistBtn.addEventListener("click", closeHistoryModal);
     if (searchHistBtn) searchHistBtn.addEventListener("click", lookupOrderHistory);
-    if (histQueryInput) {
-      histQueryInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          lookupOrderHistory();
-        }
-      });
-    }
+    bindEnterKey(histQueryInput, lookupOrderHistory);
 
     // Backdrop click dismissal for animated modals
     const modalClosers = [
