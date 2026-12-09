@@ -2,7 +2,7 @@
 <html lang="id" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Zwush Store — Beli Rank &amp; Kosmetik The Hive via In-Game Gift 24/7</title>
   <meta name="description" content="Beli Rank, Bundle, Pet, Mount, Hat, dan Costume resmi The Hive Minecraft Bedrock jauh lebih hemat &amp; murah. Otomatis 24/7 via QRIS dan dikirim langsung lewat in-game Gift." />
   <meta name="keywords" content="Zwush Store, The Hive Bedrock, beli rank Hive, Hive+ Rank, Hive Ultimate Rank, top up The Hive, kosmetik The Hive, Minecraft Bedrock gift, QRIS The Hive" />
@@ -29,7 +29,13 @@
   <meta name="twitter:description" content="Beli Rank, Bundle, Pet, Mount, Hat, dan Costume resmi The Hive Minecraft Bedrock lebih hemat hingga 50% via QRIS otomatis 24/7." />
   <meta name="twitter:image" content="https://zwush.store/assets/og-preview.png" />
   <meta name="twitter:image:alt" content="Zwush Store — Beli Rank & Kosmetik The Hive Minecraft Bedrock Otomatis 24/7 via QRIS" />
+  <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#050D1E" />
+  <meta name="msapplication-navbutton-color" content="#050D1E" />
+  <meta name="msapplication-TileColor" content="#050D1E" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
   <link rel="apple-touch-icon" href="./assets/zwushstore.png" />
   <link rel="manifest" href="./site.webmanifest" />
@@ -104,7 +110,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261209f" />
+  <link rel="stylesheet" href="./tailwind.min.css?v=20261209g" />
   <script>
     (function () {
       try {
@@ -114,12 +120,18 @@
         var resolved = isLight ? "light" : "dark";
         document.documentElement.dataset.themePref = pref;
         document.documentElement.dataset.theme = resolved;
+        document.documentElement.style.colorScheme = resolved;
+        var chromeColor = resolved === "light" ? "#F4F7FC" : "#050D1E";
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", resolved === "light" ? "#F4F7FC" : "#050D1E");
+        if (meta) meta.setAttribute("content", chromeColor);
+        var navMeta = document.querySelector('meta[name="msapplication-navbutton-color"]');
+        if (navMeta) navMeta.setAttribute("content", chromeColor);
+        var iosMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (iosMeta) iosMeta.setAttribute("content", resolved === "light" ? "default" : "black-translucent");
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261209f" />
+  <link rel="stylesheet" href="./styles.css?v=20261209g" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
 
@@ -1597,7 +1609,7 @@
     </div>
   </div>
 
-  <script defer src="./data/catalog.js?v=20261209f"></script>
-  <script defer src="./app.js?v=20261209f"></script>
+  <script defer src="./data/catalog.js?v=20261209g"></script>
+  <script defer src="./app.js?v=20261209g"></script>
 </body>
 </html>

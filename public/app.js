@@ -998,10 +998,20 @@
 
     document.documentElement.dataset.themePref = normalized;
     document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
 
+    const chromeColor = resolved === "light" ? "#F4F7FC" : "#050D1E";
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute("content", resolved === "light" ? "#F4F7FC" : "#050D1E");
+      meta.setAttribute("content", chromeColor);
+    }
+    const navMeta = document.querySelector('meta[name="msapplication-navbutton-color"]');
+    if (navMeta) {
+      navMeta.setAttribute("content", chromeColor);
+    }
+    const iosMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (iosMeta) {
+      iosMeta.setAttribute("content", resolved === "light" ? "default" : "black-translucent");
     }
 
     syncQuickThemeButton(resolved);
