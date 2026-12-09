@@ -2420,14 +2420,20 @@
   // PERSISTENCE & PLAIN-TEXT RECEIPT HELPERS
   // =========================================================================
   function persistActiveOrder(order) {
+    if (!order || order.read_only_preview || (order.from_server && !order.access_token)) return;
     try {
       localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(order));
     } catch {}
     renderActiveOrderBar();
   }
 
-  function clearPersistedActiveOrder() {
+  function clearPersistedActiveOrder(onlyOrderId) {
     try {
+      if (onlyOrderId) {
+        const raw = localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
+        const stored = raw ? JSON.parse(raw) : null;
+        if (!stored || stored.order_id !== onlyOrderId) return;
+      }
       localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
     } catch {}
     renderActiveOrderBar();
@@ -2512,6 +2518,7 @@
 
   function saveOrderToLocalHistory(order) {
     if (!order || !order.order_id) return;
+    if (order.read_only_preview || (order.from_server && !order.access_token)) return;
     try {
       const existing = JSON.parse(localStorage.getItem(LOCAL_HISTORY_STORAGE_KEY) || "[]");
       const prev = existing.find((o) => o && o.order_id === order.order_id) || null;
@@ -3281,7 +3288,7 @@
     if (status === "EXPIRED" || status === "CANCELLED" || status === "EXCHANGED" || status === "REFUNDED") {
       if (pollIntervalId) clearInterval(pollIntervalId);
       if (countdownIntervalId) clearInterval(countdownIntervalId);
-      clearPersistedActiveOrder();
+      if (!currentOrderData.read_only_preview) clearPersistedActiveOrder(currentOrderData.order_id);
 
       if (qrWrap) qrWrap.classList.add("hidden");
       if (expiryWrap) expiryWrap.classList.add("hidden");
@@ -3710,7 +3717,7 @@
   function showSuccessReceipt(order) {
     if (pollIntervalId) clearInterval(pollIntervalId);
     if (countdownIntervalId) clearInterval(countdownIntervalId);
-    clearPersistedActiveOrder();
+    if (!order?.read_only_preview) clearPersistedActiveOrder(order?.order_id);
 
     const completedOrder = {
       ...order,
@@ -4171,7 +4178,9 @@
       if (histRaw) {
         const list = JSON.parse(histRaw);
         if (Array.isArray(list)) {
-          const cleaned = list.filter((o) => o && !o.is_demo && !/^ZW-/i.test(o.order_id || ""));
+          const cleaned = list.filter(
+            (o) => o && !o.is_demo && !/^ZW-/i.test(o.order_id || "") && !o.read_only_preview && !(o.from_server && !o.access_token)
+          );
           localStorage.setItem(LOCAL_HISTORY_STORAGE_KEY, JSON.stringify(cleaned));
         }
       }
@@ -4721,14 +4730,14 @@
     const st = String(found.status || "").toUpperCase();
     if (st === "SUCCESS" || st === "DELIVERED" || st === "PAID") {
       closeHistoryModal();
-      syncOrderUrlParam(found.order_id);
+      if (!found.read_only_preview) syncOrderUrlParam(found.order_id);
       showSuccessReceipt(found);
       openAnimatedModal("checkoutModal");
       return;
     }
     if (st === "EXPIRED" || st === "CANCELLED" || st === "EXCHANGED" || st === "REFUNDED") {
       closeHistoryModal();
-      syncOrderUrlParam(found.order_id);
+      if (!found.read_only_preview) syncOrderUrlParam(found.order_id);
       renderQrisStep(found);
       if (st === "CANCELLED" && (found.paid || found.cancelled_by) && found.access_token) {
         void (async () => {
@@ -4807,37 +4816,39 @@
           const data = await res.json();
           if (data.success && Array.isArray(data.orders)) {
             data.orders.forEach((srv) => {
-              const prev = mergedById.get(srv.orderId) || {};
+              const prev = mergedById.get(srv.orderId) || null;
+              const isLocalOrder = Boolean(prev && prev.order_id);
               mergedById.set(srv.orderId, {
-                ...prev,
+                ...(prev || {}),
                 order_id: srv.orderId,
-                gamertag: srv.gamertag || prev.gamertag,
-                item_name: srv.itemName || prev.item_name,
-                amount: Number(srv.totalNominal ?? prev.amount ?? 0),
-                original_price: srv.originalPrice ?? prev.original_price ?? 0,
-                base_price: srv.basePrice ?? prev.base_price ?? 0,
-                unique_code: srv.uniqueCode ?? prev.unique_code ?? 0,
-                voucher_discount: srv.voucherDiscountNominal ?? prev.voucher_discount ?? 0,
-                credit_applied: srv.creditAppliedNominal ?? prev.credit_applied ?? 0,
-                parent_order_id: srv.parentOrderId ?? prev.parent_order_id ?? null,
-                recovery_attempts: srv.recoveryAttempts ?? prev.recovery_attempts ?? 0,
-                recovery: srv.recovery || prev.recovery || null,
-                pricing: srv.pricing || prev.pricing || null,
-                voucher_code: srv.voucherCode || prev.voucher_code || "",
-                platform: srv.platform || prev.platform || "web",
-                status: (srv.status || prev.status || "PENDING_PAYMENT").toUpperCase(),
-                paid: srv.paid !== undefined ? Boolean(srv.paid) : prev.paid,
-                failure_reason: srv.failureReason ?? prev.failure_reason ?? null,
-                cancelled_by: srv.cancelledBy ?? prev.cancelled_by ?? null,
-                cancel_reason: srv.cancelReason ?? prev.cancel_reason ?? null,
-                cancelled_at: srv.cancelledAt ?? prev.cancelled_at ?? null,
-                refund_requested_at: srv.refundRequestedAt ?? prev.refund_requested_at ?? null,
-                refund_requested_reason: srv.refundRequestedReason ?? prev.refund_requested_reason ?? null,
-                refunded_at: srv.refundedAt ?? prev.refunded_at ?? null,
-                refund_note: srv.refundNote ?? prev.refund_note ?? null,
-                created_at: srv.createdAt || prev.created_at,
-                expired_at: srv.expiresAt || prev.expired_at,
+                gamertag: srv.gamertag || prev?.gamertag,
+                item_name: srv.itemName || prev?.item_name,
+                amount: Number(srv.totalNominal ?? prev?.amount ?? 0),
+                original_price: srv.originalPrice ?? prev?.original_price ?? 0,
+                base_price: srv.basePrice ?? prev?.base_price ?? 0,
+                unique_code: srv.uniqueCode ?? prev?.unique_code ?? 0,
+                voucher_discount: srv.voucherDiscountNominal ?? prev?.voucher_discount ?? 0,
+                credit_applied: srv.creditAppliedNominal ?? prev?.credit_applied ?? 0,
+                parent_order_id: srv.parentOrderId ?? prev?.parent_order_id ?? null,
+                recovery_attempts: srv.recoveryAttempts ?? prev?.recovery_attempts ?? 0,
+                recovery: srv.recovery || prev?.recovery || null,
+                pricing: srv.pricing || prev?.pricing || null,
+                voucher_code: srv.voucherCode || prev?.voucher_code || "",
+                platform: srv.platform || prev?.platform || "web",
+                status: (srv.status || prev?.status || "PENDING_PAYMENT").toUpperCase(),
+                paid: srv.paid !== undefined ? Boolean(srv.paid) : prev?.paid,
+                failure_reason: srv.failureReason ?? prev?.failure_reason ?? null,
+                cancelled_by: srv.cancelledBy ?? prev?.cancelled_by ?? null,
+                cancel_reason: srv.cancelReason ?? prev?.cancel_reason ?? null,
+                cancelled_at: srv.cancelledAt ?? prev?.cancelled_at ?? null,
+                refund_requested_at: srv.refundRequestedAt ?? prev?.refund_requested_at ?? null,
+                refund_requested_reason: srv.refundRequestedReason ?? prev?.refund_requested_reason ?? null,
+                refunded_at: srv.refundedAt ?? prev?.refunded_at ?? null,
+                refund_note: srv.refundNote ?? prev?.refund_note ?? null,
+                created_at: srv.createdAt || prev?.created_at,
+                expired_at: srv.expiresAt || prev?.expired_at,
                 from_server: true,
+                read_only_preview: !isLocalOrder,
               });
             });
           }
