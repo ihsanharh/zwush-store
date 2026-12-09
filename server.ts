@@ -4,7 +4,7 @@ const PUBLIC_DIR = path.resolve(import.meta.dir, "public");
 const PORT = Number(process.env.PORT || 4321);
 const CORE_API_URL = (process.env.CORE_API_URL || "https://zwush.ihsanharh.com").replace(/\/$/, "");
 const MAX_PROXY_BODY_BYTES = 64 * 1024;
-const COMPRESSIBLE_EXTS = new Set([".html", ".css", ".js", ".svg", ".json"]);
+const COMPRESSIBLE_EXTS = new Set([".html", ".css", ".js", ".svg", ".json", ".xml", ".txt", ".webmanifest"]);
 
 async function serveStaticFile(req: Request, filePath: string, cacheControl: string): Promise<Response> {
     const file = Bun.file(filePath);
@@ -48,6 +48,9 @@ const MIME_TYPES: Record<string, string> = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".json": "application/json; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
     ".ico": "image/x-icon",
 };
 
