@@ -82,7 +82,7 @@
   }
 
   function isIdLang() {
-    return activeRegion ? isIdLang() : true;
+    return activeRegion ? activeRegion.lang === "id" : true;
   }
 
   function findCurrencyMeta(currency) {
