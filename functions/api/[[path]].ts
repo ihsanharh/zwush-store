@@ -15,7 +15,7 @@ function isAllowedProxyRoute(method: string, pathname: string): boolean {
     if (method === "GET" && pathname === "/api/stats/public") return true;
     if (method === "GET" && pathname === "/api/catalog") return true;
     if (method === "GET" && (pathname === "/api/banners" || /^\/api\/banners\/[^/]+\/image$/.test(pathname))) return true;
-    if (method === "GET" && (pathname === "/api/pricing/minecoins" || pathname === "/api/pricing/rates")) return true;
+    if (method === "GET" && (pathname === "/api/pricing/config" || pathname === "/api/pricing/minecoins" || pathname === "/api/pricing/rates")) return true;
     if (method === "GET" && pathname === "/api/vouchers/status") return true;
     if (method === "POST" && pathname === "/api/vouchers/validate") return true;
     if (method === "POST" && pathname === "/api/orders") return true;

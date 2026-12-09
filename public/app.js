@@ -1,11 +1,13 @@
 (function () {
   "use strict";
 
-  const DATA = window.ZWUSH_DATA;
-  const WHATSAPP_BOT_NUMBER = DATA.WHATSAPP_BOT_NUMBER;
-  const REGION_CONFIGS = DATA.REGION_CONFIGS;
-  const CATEGORIES = DATA.CATEGORIES;
-  const LEGAL_CONTENT = DATA.LEGAL_CONTENT;
+  let storefrontConfig = null;
+  let storefrontConfigState = "loading"; // "loading" | "ready" | "error"
+  let regionMap = {};
+  let regionsList = [];
+  let categoriesList = [];
+  let legalContentMap = null;
+  let whatsappSupportNumber = "";
 
   const SAVED_GAMERTAG_STORAGE_KEY = "zwush_saved_gamertag";
   const GAMERTAG_SKIPPED_SESSION_KEY = "zwush_gamertag_skipped";
@@ -24,7 +26,7 @@
   let statsLoadState = "loading"; // "loading" | "ready" | "error"
 
   let savedPlayerGamertag = "";
-  let activeRegion = REGION_CONFIGS.ID;
+  let activeRegion = null;
   let themePreference = "dark";
   let selectedCompareItemId = "";
   let activeCatalogCategory = "all";
@@ -79,16 +81,20 @@
     return "Rp " + Math.round(Number(idr) || 0).toLocaleString("id-ID");
   }
 
+  function isIdLang() {
+    return activeRegion ? isIdLang() : true;
+  }
+
   function findCurrencyMeta(currency) {
-    const cur = (currency || activeRegion.currency || "IDR").toUpperCase();
-    return Object.values(REGION_CONFIGS).find((r) => r.currency === cur) || activeRegion;
+    const cur = (currency || activeRegion?.currency || "IDR").toUpperCase();
+    return regionsList.find((r) => r.currency === cur) || activeRegion || { currency: cur, symbol: `${cur} `, decimals: 2 };
   }
 
   /**
    * Formats a server-computed amount cleanly without any client-side rate conversion or arithmetic.
    */
   function formatServerMoney(amount, currency, isEstimate = false) {
-    const cur = (currency || activeRegion.currency || "IDR").toUpperCase();
+    const cur = (currency || activeRegion?.currency || "IDR").toUpperCase();
     const val = Number(amount) || 0;
     if (cur === "IDR") {
       return formatIdrExact(val);
@@ -157,7 +163,7 @@
     const feedWrap = document.getElementById("liveOrderFeedWrap");
     const feedEl = document.getElementById("liveOrderFeedText");
     if (!feedEl) return;
-    const isId = activeRegion && activeRegion.lang === "id";
+    const isId = activeRegion && isIdLang();
 
     if (liveFeedItems.length === 0) {
       if (statsLoadState === "loading") {
@@ -183,26 +189,8 @@
     renderCurrentLiveFeed();
   }
 
-  function mapBackendCategory(rawCat, itemName) {
-    const c = (rawCat || "").toLowerCase();
-    const n = (itemName || "").toLowerCase();
-    if (c.includes("costume")) return "costume";
-    if (c.includes("murder") || c === "mm") return "mm";
-    if (c.includes("pet")) return "pet";
-    if (c.includes("mount")) return "mount";
-    if (c.includes("hat")) return "hat";
-    if (c.includes("back")) return "backbling";
-    if (/\b(rank|upgrade)\b/i.test(n)) return "rank";
-    if (/\b(bundle|pack)\b/i.test(n)) return "bundle";
-    if (/\b(pass|ticket)\b/i.test(n)) return "pass";
-    if (c.includes("pass") || c.includes("ticket")) return "pass";
-    if (c.includes("bundle")) return "bundle";
-    if (c.includes("rank")) return "rank";
-    return "extra";
-  }
-
   function updateDynamicCatalogCounts() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const totalCount = catalogItems.length;
 
     const navCatLink = document.getElementById("navLinkCatalog");
@@ -221,7 +209,7 @@
   }
 
   function renderHeroStats() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const locale = isId ? "id-ID" : "en-US";
     const countEl = document.getElementById("heroCompletedCount");
     const tokensEl = document.getElementById("heroTokensCount");
@@ -313,7 +301,7 @@
   }
 
   async function fetchPromoBanners() {
-    const reqCurrency = encodeURIComponent(activeRegion.currency || "IDR");
+    const reqCurrency = encodeURIComponent(activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR");
     let resolved = [];
     try {
       const bRes = await fetch(`/api/banners?currency=${reqCurrency}`, { signal: AbortSignal.timeout(8000) });
@@ -362,7 +350,7 @@
   function triggerPromoBannerAction(idx) {
     const banner = promoBanners[idx];
     if (!banner) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const actionType = String(banner.actionType || "NONE").toUpperCase();
     const actionValue = String(banner.actionValue || "").trim();
 
@@ -389,10 +377,14 @@
     }
 
     if (actionType === "CATEGORY") {
-      const mappedCat = CATEGORIES.some((c) => c.id === actionValue)
-        ? actionValue
-        : mapBackendCategory(actionValue, actionValue);
-      setCatalogCategory(mappedCat || "all");
+      const normalized = actionValue.toLowerCase();
+      const matchedCat = categoriesList.find(
+        (c) =>
+          c.id === normalized ||
+          c.labelEn.toLowerCase() === normalized ||
+          c.labelId.toLowerCase() === normalized
+      );
+      setCatalogCategory(matchedCat?.id || banner.item?.categoryId || "all");
       document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
@@ -437,7 +429,7 @@
       return;
     }
 
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     section.classList.remove("hidden");
     bindPromoCarouselGestures();
 
@@ -563,12 +555,15 @@
   }
 
   async function hydrateFromBackend() {
+    if (storefrontConfigState !== "ready") {
+      return;
+    }
     if (catalogItems.length === 0) {
       catalogLoadState = "loading";
       renderCatalog();
     }
 
-    const reqCurrency = (activeRegion.currency || "IDR").toUpperCase();
+    const reqCurrency = (activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR").toUpperCase();
     const [catRes, statsRes] = await Promise.allSettled([
       fetch(`/api/catalog?currency=${encodeURIComponent(reqCurrency)}`, { signal: AbortSignal.timeout(8000) }),
       fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) }),
@@ -590,7 +585,7 @@
               num,
               name,
               searchKey: `${name} ${num}`.toLowerCase(),
-              category: mapBackendCategory(item.category, name),
+              category: String(item.categoryId || "extra").toLowerCase(),
               currency: (item.currency || loadedCatalogCurrency).toUpperCase(),
               price: Number(serverPricing?.storePriceIdr ?? item.rupiahPrice) || 0,
               displayPrice:
@@ -603,9 +598,7 @@
               coins: `${item.minecoins || 0} Minecoins`,
               soldCount,
               imageUrl: item.imageUrl || null,
-              popular:
-                soldCount >= 3 ||
-                /^(hive\+ rank|ultimate rank|hive\+ to ultimate upgrade|bedwars collectors bundle|skywars collectors bundle|baby dragon|axolotl buddy)/i.test(name || ""),
+              popular: Boolean(item.popular),
             };
           });
 
@@ -697,7 +690,7 @@
     const bar = document.getElementById("maintenanceNoticeBar");
     const textEl = document.getElementById("maintenanceNoticeText");
     const createBtn = document.getElementById("createQrisOrderBtn");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const isActive = Boolean(liveMaintenance && liveMaintenance.active);
 
     if (bar && textEl) {
@@ -715,7 +708,7 @@
     }
 
     if (createBtn) {
-      createBtn.disabled = !activeRegion.qrisSupported || isActive;
+      createBtn.disabled = !activeRegion?.qrisSupported || isActive;
     }
 
     if (isActive && !maintenancePollTimer) {
@@ -810,7 +803,7 @@
   }
 
   function updateNavbarGamertagBadge() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const dotEl = document.getElementById("accountStatusDot");
     const svgEl = document.getElementById("accountAvatarSvg");
     const initEl = document.getElementById("accountAvatarInitial");
@@ -874,13 +867,38 @@
     if (pop) pop.classList.remove("is-open");
   }
 
+  function renderAccountRegionGrid() {
+    const grid = document.getElementById("accountRegionGrid");
+    if (!grid) return;
+
+    if (storefrontConfigState !== "ready" || regionsList.length === 0) {
+      if (storefrontConfigState === "error") {
+        grid.innerHTML = `<button type="button" onclick="bootstrapStorefront()" class="col-span-4 py-1.5 px-2 rounded-lg border border-red-500/40 bg-red-500/10 text-red-300 font-bold text-[11px]">${isIdLang() ? "Gagal memuat wilayah — Coba lagi" : "Failed to load regions — Retry"}</button>`;
+      } else {
+        grid.innerHTML = `<div class="col-span-4 py-1.5 text-center text-[11px] text-slate-400">${isIdLang() ? "Memuat wilayah..." : "Loading regions..."}</div>`;
+      }
+      return;
+    }
+
+    const remainder = regionsList.length % 4;
+    grid.innerHTML = regionsList
+      .map((reg, idx) => {
+        const isLast = idx === regionsList.length - 1;
+        const spanCls = isLast && remainder === 3 ? "col-span-2 " : isLast && remainder === 2 ? "col-span-3 " : isLast && remainder === 1 ? "col-span-4 " : "";
+        return `<button type="button" data-region-opt="${escapeHtml(reg.code)}" data-span-cls="${spanCls}" onclick="selectRegionManual('${escapeHtml(reg.code)}')" class="${spanCls}py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors"><span>${escapeHtml(reg.flag)}</span><span>${escapeHtml(reg.currency)}</span></button>`;
+      })
+      .join("");
+    syncAccountRegionButtons();
+  }
+
   function syncAccountRegionButtons() {
     document.querySelectorAll("[data-region-opt]").forEach((btn) => {
       const code = btn.getAttribute("data-region-opt");
-      const active = code === activeRegion.code;
+      const spanCls = btn.getAttribute("data-span-cls") || "";
+      const active = Boolean(activeRegion && code === activeRegion.code);
       btn.className = active
-        ? "py-1.5 px-1.5 rounded-lg border border-[#2D8CFF] bg-[#14274E] font-mono font-bold text-white flex items-center justify-center gap-1 transition-colors"
-        : "py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors";
+        ? `${spanCls}py-1.5 px-1.5 rounded-lg border border-[#2D8CFF] bg-[#14274E] font-mono font-bold text-white flex items-center justify-center gap-1 transition-colors`
+        : `${spanCls}py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors`;
     });
   }
 
@@ -920,7 +938,7 @@
   function saveInitialGamertag() {
     const input = document.getElementById("gtSetupInput");
     const errEl = document.getElementById("gtSetupError");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const val = (input ? input.value : "").trim();
 
     if (!val || val.length < 3 || val.length > 16) {
@@ -977,7 +995,7 @@
 
     const toggleBtn = document.getElementById("navThemeToggleBtn");
     if (toggleBtn) {
-      const isId = activeRegion.lang === "id";
+      const isId = isIdLang();
       const nextLabel = resolved === "light"
         ? (isId ? "Ubah ke Mode Gelap" : "Switch to Dark Mode")
         : (isId ? "Ubah ke Mode Terang" : "Switch to Light Mode");
@@ -1062,24 +1080,39 @@
   }
 
   function applyRegionLocalization() {
-    const isId = activeRegion.lang === "id";
+    if (!activeRegion) return;
+    const isId = isIdLang();
     syncAccountRegionButtons();
 
     const taxNoteEl = document.getElementById("catalogTaxNote");
-    if (taxNoteEl) taxNoteEl.classList.toggle("hidden", activeRegion.code !== "ID");
+    if (taxNoteEl) {
+      if (activeRegion.taxLabel) {
+        taxNoteEl.classList.remove("hidden");
+        taxNoteEl.innerHTML = isId
+          ? `ⓘ Harga coret adalah estimasi harga Store resmi (termasuk ${escapeHtml(activeRegion.taxLabel)}). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">Tanpa Pajak Tambahan</span>).`
+          : `ⓘ Crossed-out price reflects the official store estimate (incl. ${escapeHtml(activeRegion.taxLabel)}). Zwush Store prices are net (<span class="text-emerald-400 font-semibold">No Extra Tax</span>).`;
+      } else {
+        taxNoteEl.classList.add("hidden");
+        taxNoteEl.textContent = "";
+      }
+    }
 
     const noticeBar = document.getElementById("regionNoticeBar");
     const noticeText = document.getElementById("regionNoticeText");
     if (noticeBar && noticeText) {
       const baseFloatingNotice = "pointer-events-auto max-w-6xl mx-auto mt-2 rounded-xl overflow-hidden shadow-lg";
-      if (activeRegion.code === "ID") {
+      if (activeRegion.code === (storefrontConfig?.defaultRegion || "ID")) {
         noticeBar.className = `hidden ${baseFloatingNotice}`;
       } else if (activeRegion.qrisSupported) {
         noticeBar.className = `${baseFloatingNotice} bg-[#08152E]/95 backdrop-blur-md border border-sky-500/30 text-sky-200`;
         noticeText.innerHTML = `<span>🌏 <strong>QRIS Cross-Border (${escapeHtml(activeRegion.name)})</strong>: Prices shown in <strong>${escapeHtml(activeRegion.currency)}</strong> are estimates. QRIS charges in <strong>IDR</strong> and your ${escapeHtml(activeRegion.qrNetwork.split(" (")[0])} app converts automatically.</span>`;
       } else {
+        const qrisCountries = regionsList.filter((r) => r.qrisSupported).map((r) => r.name);
+        const qrisListText = qrisCountries.length > 1
+          ? `${qrisCountries.slice(0, -1).join(", ")} & ${qrisCountries[qrisCountries.length - 1]}`
+          : (qrisCountries[0] || "selected regions");
         noticeBar.className = `${baseFloatingNotice} bg-amber-950/90 backdrop-blur-md border border-amber-500/40 text-amber-200`;
-        noticeText.innerHTML = `<span>⚠ <strong>Region Notice (${escapeHtml(activeRegion.name)})</strong>: Automated QRIS checkout is currently only available in Indonesia, Malaysia, Singapore, China, South Korea &amp; Japan.</span>`;
+        noticeText.innerHTML = `<span>⚠ <strong>Region Notice (${escapeHtml(activeRegion.name)})</strong>: Automated QRIS checkout is currently only available in ${escapeHtml(qrisListText)}.</span>`;
       }
     }
 
@@ -1136,13 +1169,17 @@
     mapText("compareSectionTitle", "Perbandingan Harga: Store Resmi vs. Zwush Store", "Price Comparison: Official Store vs. Zwush Store");
     mapText(
       "compareSectionDesc",
-      "Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi (termasuk PPN 11%) dengan harga bersih (PPN 0%) di Zwush Store.",
-      "Select an item below to compare the official in-game Minecoins store price against Zwush Store direct gifting price."
+      activeRegion.taxLabel
+        ? `Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi (termasuk ${activeRegion.taxLabel}) dengan harga bersih di Zwush Store.`
+        : "Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi dengan harga di Zwush Store.",
+      activeRegion.taxLabel
+        ? `Select an item below to compare the official in-game Minecoins store price (incl. ${activeRegion.taxLabel}) against Zwush Store direct gifting price.`
+        : "Select an item below to compare the official in-game Minecoins store price against Zwush Store direct gifting price."
     );
 
     const taxRow = document.getElementById("cmpTaxRow");
     if (taxRow) {
-      taxRow.classList.toggle("hidden", activeRegion.code !== "ID");
+      taxRow.classList.toggle("hidden", !activeRegion.taxLabel);
     }
 
     mapText("catalogSectionTitle", "Katalog Lengkap The Hive", "Complete The Hive Catalog");
@@ -1319,9 +1356,56 @@
     }
   }
 
+  function syncStaticWaSupportLinks() {
+    if (!whatsappSupportNumber) return;
+    const baseHref = `https://wa.me/${whatsappSupportNumber}`;
+    document.querySelectorAll('[data-wa-support-link="1"]').forEach((el) => {
+      el.setAttribute("href", baseHref);
+    });
+  }
+
+  async function loadStorefrontConfigFromCore() {
+    storefrontConfigState = "loading";
+    renderAccountRegionGrid();
+
+    try {
+      const res = await fetch("/api/pricing/config", { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data?.success || !data?.config || !Array.isArray(data.config.regions) || data.config.regions.length === 0) {
+        throw new Error("Invalid storefront config payload");
+      }
+
+      const cfg = data.config;
+      storefrontConfig = cfg;
+      whatsappSupportNumber = String(cfg.whatsappSupportNumber || "").replace(/\D/g, "");
+      regionsList = cfg.regions;
+      regionMap = {};
+      for (const r of regionsList) {
+        if (r && r.code) regionMap[String(r.code).toUpperCase()] = r;
+      }
+      categoriesList = Array.isArray(cfg.categories) ? cfg.categories : [];
+      legalContentMap = cfg.legal || null;
+      storefrontConfigState = "ready";
+
+      syncStaticWaSupportLinks();
+      renderAccountRegionGrid();
+      return true;
+    } catch {
+      storefrontConfigState = "error";
+      renderAccountRegionGrid();
+      renderCatalog();
+      return false;
+    }
+  }
+
   function setRegionCode(code, persist) {
-    const normalized = (code || "ID").toUpperCase();
-    activeRegion = REGION_CONFIGS[normalized] || REGION_CONFIGS.US;
+    if (storefrontConfigState !== "ready") return;
+    const defaultCode = storefrontConfig?.defaultRegion || "ID";
+    const fallbackCode = storefrontConfig?.fallbackRegion || "US";
+    const normalized = (code || defaultCode).toUpperCase();
+    activeRegion = regionMap[normalized] || regionMap[fallbackCode] || regionsList[0] || null;
+    if (!activeRegion) return;
     if (persist) {
       try {
         localStorage.setItem(REGION_PREF_STORAGE_KEY, activeRegion.code);
@@ -1335,10 +1419,13 @@
   }
 
   async function detectBuyerCountryOnLoad() {
+    if (storefrontConfigState !== "ready") return;
+    const fallbackCode = storefrontConfig?.fallbackRegion || "US";
+
     try {
       const savedPref = localStorage.getItem(REGION_PREF_STORAGE_KEY);
-      if (savedPref && REGION_CONFIGS[savedPref]) {
-        setRegionCode(savedPref, false);
+      if (savedPref && regionMap[savedPref.toUpperCase()]) {
+        setRegionCode(savedPref.toUpperCase(), false);
         return;
       }
     } catch {}
@@ -1356,25 +1443,12 @@
 
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      if (tz.includes("Jakarta") || tz.includes("Makassar") || tz.includes("Jayapura") || tz.includes("Pontianak")) {
-        setRegionCode("ID", false);
-      } else if (tz.includes("Kuala_Lumpur") || tz.includes("Kuching")) {
-        setRegionCode("MY", false);
-      } else if (tz.includes("Singapore")) {
-        setRegionCode("SG", false);
-      } else if (tz.includes("Bangkok")) {
-        setRegionCode("US", false);
-      } else if (tz.includes("Shanghai") || tz.includes("Chongqing") || tz.includes("Harbin") || tz.includes("Urumqi")) {
-        setRegionCode("CN", false);
-      } else if (tz.includes("Seoul")) {
-        setRegionCode("KR", false);
-      } else if (tz.includes("Tokyo")) {
-        setRegionCode("JP", false);
-      } else {
-        setRegionCode("ID", false);
-      }
+      const matched = regionsList.find(
+        (r) => Array.isArray(r.timezones) && r.timezones.some((zone) => tz.includes(zone))
+      );
+      setRegionCode(matched ? matched.code : fallbackCode, false);
     } catch {
-      setRegionCode("ID", false);
+      setRegionCode(fallbackCode, false);
     }
   }
 
@@ -1419,7 +1493,7 @@
   }
 
   function renderComparisonTable() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const selectedLabel = document.getElementById("compareSelectedLabel");
     const optionsBox = document.getElementById("compareDropdownOptions");
 
@@ -1485,8 +1559,14 @@
       document.getElementById("cmpOfficialBase").textContent = formatServerMoney(cp.officialBaseDisplay, cp.currency);
       document.getElementById("cmpZwushBase").textContent = formatServerMoney(cp.storePriceDisplay, cp.currency);
       const cmpTaxEl = document.getElementById("cmpOfficialTax");
+      const cmpZwushTaxEl = document.getElementById("cmpZwushTax");
       if (cmpTaxEl) {
-        cmpTaxEl.textContent = cp.taxLabel ? `+ ${formatIdrExact(cp.officialTaxIdr)} (${cp.taxLabel})` : "-";
+        cmpTaxEl.textContent = cp.taxLabel ? `+ ${formatServerMoney(cp.officialTaxDisplay, cp.currency)} (${cp.taxLabel})` : "-";
+      }
+      if (cmpZwushTaxEl) {
+        cmpZwushTaxEl.textContent = cp.taxLabel
+          ? (isId ? "Rp 0 (Bebas Pajak)" : "0 (No Tax)")
+          : "-";
       }
       document.getElementById("cmpOfficialTotal").textContent = formatServerMoney(cp.officialTotalDisplay, cp.currency);
       document.getElementById("cmpZwushTotal").textContent = formatServerMoney(cp.storePriceDisplay, cp.currency);
@@ -1564,7 +1644,7 @@
   ];
 
   function renderCatalogSortDropdown() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const btn = document.getElementById("catalogSortDropdownBtn");
     const labelEl = document.getElementById("catalogSortSelectedLabel");
     const optionsEl = document.getElementById("catalogSortDropdownOptions");
@@ -1623,9 +1703,9 @@
   let lastCategoryTabsKey = "";
 
   function renderCatalog() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const tabsEl = document.getElementById("categoryTabsContainer");
-    const nextTabsKey = `${catalogItems.length}:${activeCatalogCategory}:${isId ? 1 : 0}`;
+    const nextTabsKey = `${categoriesList.length}:${catalogItems.length}:${activeCatalogCategory}:${isId ? 1 : 0}`;
     if (tabsEl && nextTabsKey !== lastCategoryTabsKey) {
       lastCategoryTabsKey = nextTabsKey;
       const catCounts = {};
@@ -1633,7 +1713,7 @@
         const c = catalogItems[idx].category;
         catCounts[c] = (catCounts[c] || 0) + 1;
       }
-      tabsEl.innerHTML = CATEGORIES.map((cat) => {
+      tabsEl.innerHTML = categoriesList.map((cat) => {
         const count = cat.id === "all" ? catalogItems.length : (catCounts[cat.id] || 0);
         if (cat.id !== "all" && count === 0) return "";
         const active = activeCatalogCategory === cat.id;
@@ -1684,7 +1764,7 @@
 
     if (catalogItems.length === 0) {
       if (paginationEl) paginationEl.classList.add("hidden");
-      if (catalogLoadState === "loading") {
+      if (storefrontConfigState === "loading" || catalogLoadState === "loading") {
         gridEl.innerHTML = Array.from({ length: 8 })
           .map(
             () => `
@@ -1705,13 +1785,14 @@
         return;
       }
 
+      const isConfigErr = storefrontConfigState === "error";
       gridEl.innerHTML = `
         <div class="col-span-full p-8 rounded-2xl bg-[#0C1A35] border border-[#254B8C] text-center space-y-3">
-          <div class="text-sm font-bold text-white">${isId ? "Gagal memuat katalog live dari server." : "Failed to load live catalog from server."}</div>
+          <div class="text-sm font-bold text-white">${isId ? "Gagal memuat konfigurasi & katalog live dari server." : "Failed to load live store configuration & catalog from server."}</div>
           <p class="text-xs text-slate-400">${isId ? "Periksa koneksi internet kamu lalu coba muat ulang." : "Please check your connection and try reloading."}</p>
           <button
             type="button"
-            onclick="hydrateFromBackend()"
+            onclick="${isConfigErr ? "bootstrapStorefront()" : "hydrateFromBackend()"}"
             class="px-4 py-2.5 rounded-xl bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-xs transition-colors"
           >
             ${isId ? "Muat Ulang Katalog" : "Reload Catalog"}
@@ -1908,7 +1989,7 @@
     const silent = Boolean(options && options.silent);
     const input = document.getElementById("modalVoucherInput");
     const feedback = document.getElementById("voucherFeedbackText");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const code = (input ? input.value : "").trim().toUpperCase();
 
     if (!code) {
@@ -1980,7 +2061,7 @@
 
   function updateModalPriceSummary() {
     if (!currentModalItem) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const p = getActiveCheckoutPricing();
     const cur = p?.currency || currentModalItem.currency || activeRegion.currency || "IDR";
     const storeDiscount = Number(p?.storeDiscountDisplay) || 0;
@@ -2204,7 +2285,7 @@
   }
 
   async function cancelActiveOrderAndBack() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     if (currentOrderData && currentOrderData.access_token) {
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(currentOrderData.order_id)}/cancel`, {
@@ -2345,7 +2426,7 @@
       return;
     }
 
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const meta = getHistoryStatusMeta(st === "BUNDLE_PARTIAL_FAILED" ? "FAILED" : st, isId);
     if (dot) {
       dot.className =
@@ -2407,7 +2488,7 @@
   }
 
   function buildPlainTextReceipt(order) {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const dt = order.created_at ? new Date(order.created_at) : new Date();
     const dateStr = dt.toLocaleString("id-ID", {
       day: "2-digit",
@@ -2532,7 +2613,7 @@
   async function loadLiveOrderQrImage(orderObj) {
     const imgTag = document.getElementById("qrisImgTag");
     const loadingEl = document.getElementById("qrisImgLoading");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     if (!imgTag) return;
 
     clearQrBlobUrl();
@@ -2632,7 +2713,7 @@
 
   function applyLiveOrderStatus(rawStatus, payload) {
     if (!currentOrderData) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const status = String(rawStatus || currentOrderData.status || "PENDING_PAYMENT").toUpperCase();
 
     if (payload && typeof payload === "object") {
@@ -3044,7 +3125,9 @@
         const msg = isId
           ? `Halo Admin Zwush Store, saya butuh bantuan / refund untuk pesanan yang sudah dibayar:\nOrder ID: ${currentOrderData.order_id}\nGamertag: ${currentOrderData.gamertag}\nItem: ${currentOrderData.item_name}\nNominal: ${formatIdrExact(currentOrderData.amount)}\nKendala: ${reasonSummary}`
           : `Hello Zwush Store Admin, I need help / refund for my paid order:\nOrder ID: ${currentOrderData.order_id}\nGamertag: ${currentOrderData.gamertag}\nItem: ${currentOrderData.item_name}\nAmount: ${formatIdrExact(currentOrderData.amount)}\nIssue: ${reasonSummary}`;
-        return `https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${encodeURIComponent(msg)}`;
+        return whatsappSupportNumber
+          ? `https://wa.me/${whatsappSupportNumber}?text=${encodeURIComponent(msg)}`
+          : "#";
       };
 
       const safeGt = escapeHtml(currentOrderData.gamertag || "-");
@@ -3372,7 +3455,9 @@
             const waRefundMsg = isId
               ? `Halo Admin Zwush Store, saya ingin mengajukan *REFUND* untuk pesanan yang dibatalkan:\nOrder ID: ${currentOrderData.order_id}\nItem: ${currentOrderData.item_name || "-"}\nGamertag: ${currentOrderData.gamertag || "-"}\nTotal QRIS: ${formatIdrExact(displayPaidNominal)}\nDibatalkan oleh: ${byLabel}\nAlasan: ${reasonLabel}`
               : `Hello Zwush Store Admin, I want to request a *REFUND* for my cancelled order:\nOrder ID: ${currentOrderData.order_id}\nItem: ${currentOrderData.item_name || "-"}\nGamertag: ${currentOrderData.gamertag || "-"}\nPaid Amount: ${formatIdrExact(displayPaidNominal)}\nCancelled by: ${byLabel}\nReason: ${reasonLabel}`;
-            cancelRefundWaBtn.href = `https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${encodeURIComponent(waRefundMsg)}`;
+            cancelRefundWaBtn.href = whatsappSupportNumber
+              ? `https://wa.me/${whatsappSupportNumber}?text=${encodeURIComponent(waRefundMsg)}`
+              : "#";
           }
         } else {
           cancelDetailBox.classList.add("hidden");
@@ -3432,7 +3517,7 @@
       listEl.innerHTML = "";
       return;
     }
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     listEl.classList.remove("hidden");
     listEl.innerHTML = bundleOrders
       .map((child) => {
@@ -3544,7 +3629,7 @@
       return;
     }
     if (!currentOrderData.access_token) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const headers = { "X-Order-Token": currentOrderData.access_token || "" };
     const manualBtn = document.getElementById("manualCheckBtn");
 
@@ -3691,7 +3776,7 @@
     currentOrderData = completedOrder;
     saveOrderToLocalHistory(completedOrder);
 
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const dt = new Date(completedOrder.created_at);
     const dateStr = dt.toLocaleString(isId ? "id-ID" : "en-US", {
       day: "2-digit",
@@ -3862,15 +3947,19 @@
   function syncQrisSupportLink(orderObj = currentOrderData) {
     const linkEl = document.getElementById("qrisSupportWaLink");
     if (!linkEl) return;
-    if (!orderObj || !orderObj.order_id) {
-      linkEl.href = `https://wa.me/${WHATSAPP_BOT_NUMBER}`;
+    if (!whatsappSupportNumber) {
+      linkEl.href = "#";
       return;
     }
-    const isId = activeRegion.lang === "id";
+    if (!orderObj || !orderObj.order_id) {
+      linkEl.href = `https://wa.me/${whatsappSupportNumber}`;
+      return;
+    }
+    const isId = isIdLang();
     const msg = isId
       ? `Halo Admin Zwush Store, saya mengalami kendala pembayaran untuk pesanan:\nOrder ID: ${orderObj.order_id}\nItem: ${orderObj.item_name || "-"}\nGamertag: ${orderObj.gamertag || "-"}\nNominal: ${formatIdrExact(orderObj.amount)}`
       : `Hello Zwush Store Admin, I need help with payment for my order:\nOrder ID: ${orderObj.order_id}\nItem: ${orderObj.item_name || "-"}\nGamertag: ${orderObj.gamertag || "-"}\nAmount: ${formatIdrExact(orderObj.amount)}`;
-    linkEl.href = `https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${encodeURIComponent(msg)}`;
+    linkEl.href = `https://wa.me/${whatsappSupportNumber}?text=${encodeURIComponent(msg)}`;
   }
 
   function renderQrisStep(orderObj) {
@@ -3951,7 +4040,7 @@
   }
 
   function validateCheckoutStep1Form() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const errorBox = document.getElementById("modalFormError");
     if (errorBox) errorBox.classList.add("hidden");
 
@@ -4001,7 +4090,7 @@
     const valid = validateCheckoutStep1Form();
     if (!valid || !currentModalItem) return;
 
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const p = getActiveCheckoutPricing();
     const cur = p?.currency || currentModalItem.currency || activeRegion.currency || "IDR";
     const finalTotalDisplay = Number(p?.finalPriceDisplay ?? currentModalItem.price) || 0;
@@ -4033,7 +4122,7 @@
   }
 
   async function confirmAndCreateQrisOrder() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const confirmBtn = document.getElementById("confirmCreateQrisBtn");
     const origText = isId ? "Sudah Benar, Buat QRIS →" : "Confirm & Generate QRIS →";
     if (confirmBtn) {
@@ -4052,7 +4141,7 @@
   }
 
   async function createQrisOrder() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const valid = validateCheckoutStep1Form();
     if (!valid || !currentModalItem) return;
 
@@ -4362,7 +4451,7 @@
 
   function renderOrderHistoryCards(orders, queryLabel, infoNote) {
     const container = document.getElementById("historyResultContainer");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     if (!container) return;
 
     lastRenderedHistoryMap = new Map();
@@ -4455,7 +4544,7 @@
               `
               : `
                 <a
-                  href="https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${waText}"
+                  href="${whatsappSupportNumber ? `https://wa.me/${whatsappSupportNumber}?text=${waText}` : "#"}"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="shrink-0 px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 font-bold text-[11px]"
@@ -4500,7 +4589,7 @@
                   ${isId ? "Lihat Detail" : "Details"}
                 </button>
                 <a
-                  href="https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${waText}"
+                  href="${whatsappSupportNumber ? `https://wa.me/${whatsappSupportNumber}?text=${waText}` : "#"}"
                   target="_blank"
                   rel="noopener noreferrer"
                   onclick="onHistoryRefundWaClick('${escapeHtml(ord.order_id)}')"
@@ -4612,7 +4701,7 @@
         void lookupOrderHistory();
       } else {
         const container = document.getElementById("historyResultContainer");
-        const isId = activeRegion.lang === "id";
+        const isId = isIdLang();
         if (container) {
           container.innerHTML = `<div class="text-xs text-slate-400 text-center p-3">${isId ? "Ketik Gamertag, Order ID, atau No. WhatsApp lalu tekan Cari." : "Enter a Gamertag, Order ID, or WhatsApp number and tap Search."}</div>`;
         }
@@ -4680,7 +4769,7 @@
 
   async function loadLocalDeviceHistory() {
     const container = document.getElementById("historyResultContainer");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     let localOrders = [];
     try {
       localOrders = JSON.parse(localStorage.getItem(LOCAL_HISTORY_STORAGE_KEY) || "[]");
@@ -4754,7 +4843,7 @@
     updateHistoryModeTabButtons();
     const rawQuery = document.getElementById("historyQueryInput").value.trim();
     const container = document.getElementById("historyResultContainer");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     if (!rawQuery) {
       container.innerHTML = `<div class="text-xs text-amber-400">${isId ? "Masukkan Gamertag, Order ID, atau Nomor WhatsApp terlebih dahulu." : "Please enter a Gamertag, Order ID, or WhatsApp number."}</div>`;
       return;
@@ -4885,8 +4974,10 @@
   // LEGAL MODAL
   // =========================================================================
   function openLegalModal(type) {
-    const isId = activeRegion.lang === "id";
-    const item = LEGAL_CONTENT[type] || LEGAL_CONTENT.terms;
+    if (!legalContentMap) return;
+    const isId = isIdLang();
+    const item = legalContentMap[type] || legalContentMap.terms;
+    if (!item) return;
     document.getElementById("legalModalTitle").textContent = isId ? (item.titleId || item.title) : (item.titleEn || item.titleId || item.title);
     document.getElementById("legalModalBody").innerHTML = isId ? (item.htmlId || item.html) : (item.htmlEn || item.htmlId || item.html);
     openAnimatedModal("legalModal");
@@ -4909,7 +5000,7 @@
     const buyerCancelSection = document.getElementById("buyerPaidCancelSection");
     const openBuyerCancelBtn = document.getElementById("openBuyerCancelFormBtn");
     const buyerCancelForm = document.getElementById("buyerPaidCancelForm");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const canBuyerCancel = Boolean(currentOrderData && currentOrderData.access_token);
 
     const tabs = [
@@ -4957,7 +5048,7 @@
 
   async function submitRetryGamertag() {
     if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const input = document.getElementById("retryGamertagInput");
     const errEl = document.getElementById("retryGamertagError");
     const btn = document.getElementById("retryGamertagSubmitBtn");
@@ -5036,7 +5127,7 @@
   }
 
   function updateExchangeSubModeLabels() {
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const bundleBtn = document.getElementById("exchangeModeBundleBtn");
     const upgradeBtn = document.getElementById("exchangeModeUpgradeBtn");
     const hasLoaded = exchangeOptionsList.length > 0;
@@ -5079,7 +5170,7 @@
   function setExchangeSubMode(mode) {
     exchangeSubMode = mode === "upgrade" ? "upgrade" : "bundle";
     exchangeListLimit = 40;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const bundleBtn = document.getElementById("exchangeModeBundleBtn");
     const upgradeBtn = document.getElementById("exchangeModeUpgradeBtn");
     const activeCls =
@@ -5127,7 +5218,7 @@
     const reqSeq = ++exchangeOptionsReqSeq;
     const listEl = document.getElementById("exchangeItemList");
     const creditNote = document.getElementById("exchangeCreditNote");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     exchangeOptionsLoading = true;
 
     if (isInitialLoad && listEl) {
@@ -5195,7 +5286,7 @@
   function renderExchangeBundleChips() {
     const chipsEl = document.getElementById("exchangeBundleChips");
     if (!chipsEl) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const summary = exchangeBundleSummary;
     let selectedItems = summary && Array.isArray(summary.selectedItems) ? summary.selectedItems : [];
     if (exchangeBundleSyncing) {
@@ -5243,7 +5334,7 @@
     const nameEl = document.getElementById("exchangeSelectedName");
     const diffEl = document.getElementById("exchangeSelectedDiff");
     const submitBtn = document.getElementById("exchangeSubmitBtn");
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     if (!confirmBar) return;
 
     if (exchangeSubMode === "bundle") {
@@ -5360,7 +5451,7 @@
     const listEl = document.getElementById("exchangeItemList");
     const searchEl = document.getElementById("exchangeItemSearch");
     if (!listEl) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
     const prevScrollTop = options && options.preserveScroll ? listEl.scrollTop : 0;
 
@@ -5550,7 +5641,7 @@
 
   async function submitBuyerPaidCancel() {
     if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const input = document.getElementById("buyerCancelReasonInput");
     const errEl = document.getElementById("buyerCancelError");
     const btn = document.getElementById("buyerCancelConfirmBtn");
@@ -5633,7 +5724,7 @@
           saveOrderToLocalHistory({ ...currentOrderData });
           const noticeEl = document.getElementById("qrisRefundLoggedNotice");
           const expBadge = document.getElementById("qrisCancelledPaidBadge");
-          const isId = activeRegion.lang === "id";
+          const isId = isIdLang();
           if (noticeEl && String(currentOrderData.status || "").toUpperCase() === "CANCELLED") {
             noticeEl.textContent = isId
               ? "✓ Permintaan refund sudah tercatat di Admin. Klik tombol di bawah jika belum chat WhatsApp."
@@ -5686,7 +5777,7 @@
 
   async function submitExchangeItem() {
     if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
-    const isId = activeRegion.lang === "id";
+    const isId = isIdLang();
     const errEl = document.getElementById("exchangeItemError");
     const btn = document.getElementById("exchangeSubmitBtn");
     if (errEl) errEl.classList.add("hidden");
@@ -5869,6 +5960,7 @@
     closeGamertagConfirmModal,
     confirmAndCreateQrisOrder,
     createQrisOrder,
+    bootstrapStorefront,
     hydrateFromBackend,
     downloadQrisImage,
     checkPaymentOnce,
@@ -6007,13 +6099,33 @@
   // =========================================================================
   // INITIALIZATION & EVENT WIRING
   // =========================================================================
+  async function bootstrapStorefront() {
+    renderCatalog();
+    const ok = await loadStorefrontConfigFromCore();
+    if (!ok) return;
+    await detectBuyerCountryOnLoad();
+    await hydrateFromBackend();
+    await resumeOrderIfAvailable();
+    renderActiveOrderBar();
+    const checkoutEl = document.getElementById("checkoutModal");
+    const checkoutOpen = Boolean(
+      checkoutEl && (checkoutEl.dataset.modalActive === "1" || !checkoutEl.classList.contains("hidden"))
+    );
+    let skippedThisSession = false;
+    try {
+      skippedThisSession = sessionStorage.getItem(GAMERTAG_SKIPPED_SESSION_KEY) === "1";
+    } catch {}
+    if (!savedPlayerGamertag && !skippedThisSession && !checkoutOpen) {
+      openGamertagSetupModal(true);
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", () => {
     initThemeSystem();
     purgeLegacyDemoOrders();
     mountLogos();
     loadSavedGamertag();
-    detectBuyerCountryOnLoad();
-    hydrateFromBackend();
+    void bootstrapStorefront();
     initNavbarScrollAndSpy();
     initScrollReveal();
     setInterval(rotateLiveFeed, 4500);
@@ -6161,21 +6273,6 @@
       const pickMenu = document.getElementById("modalItemPickerMenu");
       if (pickWrap && pickMenu && !pickWrap.contains(e.target)) {
         pickMenu.classList.remove("is-open");
-      }
-    });
-
-    resumeOrderIfAvailable().then(() => {
-      renderActiveOrderBar();
-      const checkoutEl = document.getElementById("checkoutModal");
-      const checkoutOpen = Boolean(
-        checkoutEl && (checkoutEl.dataset.modalActive === "1" || !checkoutEl.classList.contains("hidden"))
-      );
-      let skippedThisSession = false;
-      try {
-        skippedThisSession = sessionStorage.getItem(GAMERTAG_SKIPPED_SESSION_KEY) === "1";
-      } catch {}
-      if (!savedPlayerGamertag && !skippedThisSession && !checkoutOpen) {
-        openGamertagSetupModal(true);
       }
     });
   });

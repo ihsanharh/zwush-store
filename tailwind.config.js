@@ -3,7 +3,6 @@ export default {
   content: [
     "./public/index.html",
     "./public/app.js",
-    "./public/data/**/*.js",
   ],
   theme: {
     extend: {

@@ -26,7 +26,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://zwush.store/" />
   <meta name="twitter:title" content="Zwush Store — Beli Rank &amp; Kosmetik The Hive via In-Game Gift 24/7" />
-  <meta name="twitter:description" content="Beli Rank, Bundle, Pet, Mount, Hat, dan Costume resmi The Hive Minecraft Bedrock lebih hemat hingga 50% via QRIS otomatis 24/7." />
+  <meta name="twitter:description" content="Beli Rank, Bundle, Pet, Mount, Hat, dan Costume resmi The Hive Minecraft Bedrock jauh lebih hemat via QRIS otomatis 24/7." />
   <meta name="twitter:image" content="https://zwush.store/assets/og-preview.png?v=2" />
   <meta name="twitter:image:alt" content="Zwush Store — Beli Rank & Kosmetik The Hive Minecraft Bedrock Otomatis 24/7 via QRIS" />
   <meta name="color-scheme" content="dark light" />
@@ -110,7 +110,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261209h" />
+  <link rel="stylesheet" href="./tailwind.min.css?v=20261209i" />
   <script>
     (function () {
       try {
@@ -229,28 +229,8 @@
 
             <div class="px-3 pb-3 pt-2 border-t border-white/[0.08] space-y-2">
               <div id="accountRegionHeading" class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Wilayah &amp; Mata Uang</div>
-              <div class="grid grid-cols-4 gap-1.5 text-[11px]">
-                <button type="button" data-region-opt="ID" onclick="selectRegionManual('ID')" class="py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🇮🇩</span><span>IDR</span>
-                </button>
-                <button type="button" data-region-opt="MY" onclick="selectRegionManual('MY')" class="py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🇲🇾</span><span>MYR</span>
-                </button>
-                <button type="button" data-region-opt="SG" onclick="selectRegionManual('SG')" class="py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🇸🇬</span><span>SGD</span>
-                </button>
-                <button type="button" data-region-opt="CN" onclick="selectRegionManual('CN')" class="py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🇨🇳</span><span>CNY</span>
-                </button>
-                <button type="button" data-region-opt="KR" onclick="selectRegionManual('KR')" class="py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🇰🇷</span><span>KRW</span>
-                </button>
-                <button type="button" data-region-opt="JP" onclick="selectRegionManual('JP')" class="py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🇯🇵</span><span>JPY</span>
-                </button>
-                <button type="button" data-region-opt="US" onclick="selectRegionManual('US')" class="col-span-2 py-1.5 px-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-mono font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors">
-                  <span>🌐</span><span>USD</span>
-                </button>
+              <div id="accountRegionGrid" class="grid grid-cols-4 gap-1.5 text-[11px]">
+                <div class="col-span-4 py-1.5 text-center text-[11px] text-slate-400">Memuat wilayah...</div>
               </div>
             </div>
           </div>
@@ -464,7 +444,7 @@
             <span class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">Transparansi Harga</span>
             <h2 id="compareSectionTitle" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">Perbandingan Harga: Store Resmi vs. Zwush Store</h2>
             <p id="compareSectionDesc" class="text-xs sm:text-sm text-slate-400 mt-1">
-              Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi (termasuk PPN 11%) dengan harga bersih (PPN 0%) di Zwush Store.
+              Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi dengan harga di Zwush Store.
             </p>
           </div>
 
@@ -505,9 +485,9 @@
                 <td id="cmpZwushBase" class="py-3 px-4 font-mono font-bold text-white">-</td>
               </tr>
               <tr id="cmpTaxRow">
-                <td class="py-3 px-4 text-slate-300 font-medium">Pajak Digital (PPN)</td>
+                <td id="cmpTaxLabel" class="py-3 px-4 text-slate-300 font-medium">Pajak Digital</td>
                 <td id="cmpOfficialTax" class="py-3 px-4 font-mono text-red-300">-</td>
-                <td class="py-3 px-4 font-mono font-bold text-emerald-400">Rp 0 (PPN 0% / Harga Bersih)</td>
+                <td id="cmpZwushTax" class="py-3 px-4 font-mono font-bold text-emerald-400">-</td>
               </tr>
               <tr>
                 <td class="py-3 px-4 text-slate-300 font-medium">Metode Pengiriman</td>
@@ -624,10 +604,8 @@
       <!-- Category Tabs (Wrapped, No Horizontal Overflow) -->
       <div id="categoryTabsContainer" class="flex flex-wrap items-center gap-1.5 sm:gap-2"></div>
 
-      <!-- Transparent Tax Note (ID region) -->
-      <p id="catalogTaxNote" class="text-[11px] sm:text-xs text-slate-400">
-        ⓘ Harga coret adalah estimasi harga Store resmi (termasuk PPN 11%). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">PPN 0%</span>).
-      </p>
+      <!-- Transparent Tax Note (rendered from core region tax metadata) -->
+      <p id="catalogTaxNote" class="hidden text-[11px] sm:text-xs text-slate-400"></p>
 
       <!-- Catalog Grid -->
       <div id="catalogGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
@@ -652,7 +630,7 @@
         <button id="footerTermsBtn" type="button" onclick="openLegalModal('terms')" class="hover:text-white transition-colors">Syarat &amp; Ketentuan</button>
         <button id="footerPrivacyBtn" type="button" onclick="openLegalModal('privacy')" class="hover:text-white transition-colors">Kebijakan Privasi</button>
         <button id="footerRefundBtn" type="button" onclick="openLegalModal('refund')" class="hover:text-white transition-colors">Kebijakan Refund</button>
-        <a href="https://wa.me/628170100776" target="_blank" rel="noopener noreferrer" class="text-emerald-400 font-bold hover:underline">WhatsApp Support</a>
+        <a href="#" data-wa-support-link="1" target="_blank" rel="noopener noreferrer" class="text-emerald-400 font-bold hover:underline">WhatsApp Support</a>
       </div>
     </div>
   </footer>
@@ -998,7 +976,8 @@
             <div class="text-center pt-0.5">
               <a
                 id="retrySecondaryWaLink"
-                href="https://wa.me/628170100776"
+                href="#"
+                data-wa-support-link="1"
                 target="_blank"
                 rel="noopener noreferrer"
                 onclick="onRefundWaLinkClick('retry_panel_refund')"
@@ -1082,7 +1061,8 @@
 
           <a
             id="qrisFailedWaBtn"
-            href="https://wa.me/628170100776"
+            href="#"
+            data-wa-support-link="1"
             target="_blank"
             rel="noopener noreferrer"
             onclick="onRefundWaLinkClick('failed_wa_btn')"
@@ -1203,7 +1183,8 @@
           <p id="qrisRefundLoggedNotice" class="hidden text-[11px] font-semibold text-emerald-300"></p>
           <a
             id="qrisCancelledRefundWaBtn"
-            href="https://wa.me/628170100776"
+            href="#"
+            data-wa-support-link="1"
             target="_blank"
             rel="noopener noreferrer"
             onclick="onRefundWaLinkClick('cancelled_refund_btn')"
@@ -1269,7 +1250,8 @@
           <span id="qrisSupportHintText">Mengalami kendala pembayaran?</span>
           <a
             id="qrisSupportWaLink"
-            href="https://wa.me/628170100776"
+            href="#"
+            data-wa-support-link="1"
             target="_blank"
             rel="noopener noreferrer"
             class="text-emerald-400 hover:underline font-bold"
@@ -1585,7 +1567,7 @@
 
         <div class="pt-2 border-t border-[#15284D] flex items-center justify-between text-[11px] text-slate-400">
           <span id="historyFooterHint">Butuh bantuan pesanan?</span>
-          <a id="historySupportLink" href="https://wa.me/628170100776" target="_blank" rel="noopener noreferrer" class="font-bold text-emerald-400 hover:underline">
+          <a id="historySupportLink" href="#" data-wa-support-link="1" target="_blank" rel="noopener noreferrer" class="font-bold text-emerald-400 hover:underline">
             WhatsApp Support →
           </a>
         </div>
@@ -1606,7 +1588,6 @@
     </div>
   </div>
 
-  <script defer src="./data/catalog.js?v=20261209h"></script>
-  <script defer src="./app.js?v=20261209h"></script>
+  <script defer src="./app.js?v=20261209i"></script>
 </body>
 </html>
