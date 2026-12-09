@@ -1079,7 +1079,7 @@
         noticeText.innerHTML = `<span>🌏 <strong>QRIS Cross-Border (${escapeHtml(activeRegion.name)})</strong>: Prices shown in <strong>${escapeHtml(activeRegion.currency)}</strong> are estimates. QRIS charges in <strong>IDR</strong> and your ${escapeHtml(activeRegion.qrNetwork.split(" (")[0])} app converts automatically.</span>`;
       } else {
         noticeBar.className = `${baseFloatingNotice} bg-amber-950/90 backdrop-blur-md border border-amber-500/40 text-amber-200`;
-        noticeText.innerHTML = `<span>⚠ <strong>Region Notice (${escapeHtml(activeRegion.name)})</strong>: Automated QRIS checkout is currently only available in Indonesia, Malaysia, Singapore, Thailand, China, South Korea &amp; Japan.</span>`;
+        noticeText.innerHTML = `<span>⚠ <strong>Region Notice (${escapeHtml(activeRegion.name)})</strong>: Automated QRIS checkout is currently only available in Indonesia, Malaysia, Singapore, China, South Korea &amp; Japan.</span>`;
       }
     }
 
@@ -1363,7 +1363,7 @@
       } else if (tz.includes("Singapore")) {
         setRegionCode("SG", false);
       } else if (tz.includes("Bangkok")) {
-        setRegionCode("TH", false);
+        setRegionCode("US", false);
       } else if (tz.includes("Shanghai") || tz.includes("Chongqing") || tz.includes("Harbin") || tz.includes("Urumqi")) {
         setRegionCode("CN", false);
       } else if (tz.includes("Seoul")) {

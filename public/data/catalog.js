@@ -37,17 +37,6 @@
       qrisSupported: true,
       qrNetwork: "NETS QR (DBS PayLah!, OCBC, UOB)",
     },
-    TH: {
-      code: "TH",
-      flag: "🇹🇭",
-      name: "Thailand",
-      currency: "THB",
-      symbol: "฿",
-      decimals: 0,
-      lang: "en",
-      qrisSupported: true,
-      qrNetwork: "PromptPay QR (K PLUS, SCB EASY, Krungthai NEXT, TrueMoney)",
-    },
     CN: {
       code: "CN",
       flag: "🇨🇳",
