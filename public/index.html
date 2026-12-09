@@ -110,7 +110,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261209j" />
+  <link rel="stylesheet" href="./tailwind.min.css?v=20261210a" />
   <script>
     (function () {
       try {
@@ -225,6 +225,13 @@
                 <span id="accountCheckHistoryText">Cek Semua Riwayat Pesanan</span>
                 <span>→</span>
               </button>
+            </div>
+
+            <div class="px-3 pb-2.5 pt-2 border-t border-white/[0.08] space-y-2">
+              <div id="accountLangHeading" class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Bahasa / Language</div>
+              <div id="accountLangGrid" class="grid grid-cols-5 gap-1 text-[10px]">
+                <div class="col-span-5 py-1 text-center text-[10px] text-slate-400">...</div>
+              </div>
             </div>
 
             <div class="px-3 pb-3 pt-2 border-t border-white/[0.08] space-y-2">
@@ -346,7 +353,7 @@
           <div class="lg:col-span-5">
             <div class="rounded-2xl bg-[#050D1E] border border-[#15284D] p-5 space-y-4">
               <div class="border-b border-[#15284D] pb-3 space-y-2">
-                <span class="text-xs font-mono font-bold uppercase tracking-wider text-sky-400 block">Kenapa Beli di Zwush Store?</span>
+                <span id="heroWhyHeading" class="text-xs font-mono font-bold uppercase tracking-wider text-sky-400 block">Kenapa Beli di Zwush Store?</span>
                 <div class="grid grid-cols-2 gap-2">
                   <div class="px-2.5 py-1.5 rounded-lg bg-[#0C1A35] border border-[#15284D]">
                     <span id="heroCompletedCount" class="text-xs font-mono text-emerald-400 font-bold block">Memuat...</span>
@@ -361,28 +368,28 @@
                 <li class="flex items-start gap-2.5">
                   <span class="w-5 h-5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
                   <div>
-                    <strong class="text-white">Harga Lebih Murah dari Store Resmi</strong>
-                    <p class="text-xs text-slate-400 mt-0.5">Bandingkan sendiri selisih harga Rank, Pet, Mount, dan Costume di tabel bawah.</p>
+                    <strong id="heroFeat1Title" class="text-white">Harga Lebih Murah dari Store Resmi</strong>
+                    <p id="heroFeat1Desc" class="text-xs text-slate-400 mt-0.5">Bandingkan sendiri selisih harga Rank, Pet, Mount, dan Costume di tabel bawah.</p>
                   </div>
                 </li>
                 <li class="flex items-start gap-2.5">
                   <span class="w-5 h-5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
                   <div>
-                    <strong class="text-white">100% Legal via In-Game Gift The Hive</strong>
-                    <p class="text-xs text-slate-400 mt-0.5">Tanpa login akun, tanpa password, dan aman untuk akun Minecraft kamu.</p>
+                    <strong id="heroFeat2Title" class="text-white">100% Legal via In-Game Gift The Hive</strong>
+                    <p id="heroFeat2Desc" class="text-xs text-slate-400 mt-0.5">Tanpa login akun, tanpa password, dan aman untuk akun Minecraft kamu.</p>
                   </div>
                 </li>
                 <li class="flex items-start gap-2.5">
                   <span class="w-5 h-5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
                   <div>
-                    <strong class="text-white">Proses Otomatis 24/7 via QRIS</strong>
-                    <p class="text-xs text-slate-400 mt-0.5">Mendukung seluruh e-wallet &amp; m-banking Indonesia serta QRIS Cross-Border (MY, SG, TH, CN, KR, JP).</p>
+                    <strong id="heroFeat3Title" class="text-white">Proses Otomatis 24/7 via QRIS</strong>
+                    <p id="heroFeat3Desc" class="text-xs text-slate-400 mt-0.5">Mendukung seluruh e-wallet &amp; m-banking Indonesia serta QRIS Cross-Border (MY, SG, CN, KR, JP).</p>
                   </div>
                 </li>
               </ul>
 
               <div class="pt-2 border-t border-[#15284D] flex items-center justify-between text-xs">
-                <span class="text-slate-400">Estimasi Pengiriman:</span>
+                <span id="heroEstDeliveryLabel" class="text-slate-400">Estimasi Pengiriman:</span>
                 <span id="heroAvgDelivery" class="font-mono font-bold text-white">Memuat...</span>
               </div>
             </div>
@@ -399,35 +406,35 @@
     <div class="max-w-6xl mx-auto space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
-          <span class="text-xs font-mono font-bold uppercase tracking-wider text-[#2D8CFF]">Alur Otomatis</span>
+          <span id="stepsKicker" class="text-xs font-mono font-bold uppercase tracking-wider text-[#2D8CFF]">Alur Otomatis</span>
           <h2 id="stepsSectionTitle" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">Cara Pesan dalam 4 Langkah Mudah</h2>
         </div>
-        <p class="text-xs text-slate-400">Tidak perlu login password akun Microsoft / Minecraft.</p>
+        <p id="stepsNoPasswordNote" class="text-xs text-slate-400">Tidak perlu login password akun Microsoft / Minecraft.</p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div data-reveal style="--reveal-delay: 0ms" class="p-4 rounded-2xl bg-[#0C1A35]/90 border border-[#15284D] space-y-2">
           <div class="w-7 h-7 rounded-lg bg-[#254B8C]/40 border border-[#2D8CFF]/40 text-sky-300 font-mono font-bold text-xs flex items-center justify-center">01</div>
-          <h3 class="font-bold text-sm text-white">Set Gamertag Bedrock</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Pastikan ejaan huruf besar/kecil dan spasi Gamertag Minecraft Bedrock kamu sudah benar 100%.</p>
+          <h3 id="step1Title" class="font-bold text-sm text-white">Set Gamertag Bedrock</h3>
+          <p id="step1Desc" class="text-xs text-slate-400 leading-relaxed">Pastikan ejaan huruf besar/kecil dan spasi Gamertag Minecraft Bedrock kamu sudah benar 100%.</p>
         </div>
 
         <div data-reveal style="--reveal-delay: 70ms" class="p-4 rounded-2xl bg-[#0C1A35]/90 border border-[#15284D] space-y-2">
           <div class="w-7 h-7 rounded-lg bg-[#254B8C]/40 border border-[#2D8CFF]/40 text-sky-300 font-mono font-bold text-xs flex items-center justify-center">02</div>
-          <h3 class="font-bold text-sm text-white">Pilih Rank / Kosmetik</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Pilih Rank, Bundle, Pet, Mount, Hat, Backbling, atau Costume langsung dari katalog live The Hive.</p>
+          <h3 id="step2Title" class="font-bold text-sm text-white">Pilih Rank / Kosmetik</h3>
+          <p id="step2Desc" class="text-xs text-slate-400 leading-relaxed">Pilih Rank, Bundle, Pet, Mount, Hat, Backbling, atau Costume langsung dari katalog live The Hive.</p>
         </div>
 
         <div data-reveal style="--reveal-delay: 140ms" class="p-4 rounded-2xl bg-[#0C1A35]/90 border border-[#15284D] space-y-2">
           <div class="w-7 h-7 rounded-lg bg-[#254B8C]/40 border border-[#2D8CFF]/40 text-sky-300 font-mono font-bold text-xs flex items-center justify-center">03</div>
-          <h3 class="font-bold text-sm text-white">Scan &amp; Bayar QRIS</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Gunakan kode voucher bila ada, lalu selesaikan pembayaran QRIS dari e-wallet atau mobile banking.</p>
+          <h3 id="step3Title" class="font-bold text-sm text-white">Scan &amp; Bayar QRIS</h3>
+          <p id="step3Desc" class="text-xs text-slate-400 leading-relaxed">Gunakan kode voucher bila ada, lalu selesaikan pembayaran QRIS dari e-wallet atau mobile banking.</p>
         </div>
 
         <div data-reveal style="--reveal-delay: 210ms" class="p-4 rounded-2xl bg-[#0C1A35]/90 border border-[#15284D] space-y-2">
           <div class="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-mono font-bold text-xs flex items-center justify-center">04</div>
-          <h3 class="font-bold text-sm text-white">Terima Gift di Lobby</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Sistem otomatis mengirim item lewat fitur in-game Gift The Hive dan menampilkan struk teks.</p>
+          <h3 id="step4Title" class="font-bold text-sm text-white">Terima Gift di Lobby</h3>
+          <p id="step4Desc" class="text-xs text-slate-400 leading-relaxed">Sistem otomatis mengirim item lewat fitur in-game Gift The Hive dan menampilkan struk teks.</p>
         </div>
       </div>
     </div>
@@ -441,7 +448,7 @@
       <div class="rounded-3xl bg-[#0C1A35]/90 border border-[#15284D] p-5 sm:p-8 space-y-6">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">Transparansi Harga</span>
+            <span id="compareKicker" class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">Transparansi Harga</span>
             <h2 id="compareSectionTitle" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">Perbandingan Harga: Store Resmi vs. Zwush Store</h2>
             <p id="compareSectionDesc" class="text-xs sm:text-sm text-slate-400 mt-1">
               Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi dengan harga di Zwush Store.
@@ -473,14 +480,14 @@
           <table class="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr class="border-b border-[#15284D] bg-[#061638] text-slate-300">
-                <th class="py-3.5 px-4 font-bold">Rincian Biaya</th>
-                <th class="py-3.5 px-4 font-bold text-slate-400">Store Resmi (Minecoins)</th>
-                <th class="py-3.5 px-4 font-extrabold text-emerald-400">Zwush Store (In-Game Gift)</th>
+                <th id="cmpColDetail" class="py-3.5 px-4 font-bold">Rincian Biaya</th>
+                <th id="cmpColOfficial" class="py-3.5 px-4 font-bold text-slate-400">Store Resmi (Minecoins)</th>
+                <th id="cmpColZwush" class="py-3.5 px-4 font-extrabold text-emerald-400">Zwush Store (In-Game Gift)</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#15284D]">
               <tr>
-                <td class="py-3 px-4 text-slate-300 font-medium">Harga Dasar Item</td>
+                <td id="cmpRowBaseLabel" class="py-3 px-4 text-slate-300 font-medium">Harga Dasar Item</td>
                 <td id="cmpOfficialBase" class="py-3 px-4 font-mono text-slate-300">-</td>
                 <td id="cmpZwushBase" class="py-3 px-4 font-mono font-bold text-white">-</td>
               </tr>
@@ -490,12 +497,12 @@
                 <td id="cmpZwushTax" class="py-3 px-4 font-mono font-bold text-emerald-400">-</td>
               </tr>
               <tr>
-                <td class="py-3 px-4 text-slate-300 font-medium">Metode Pengiriman</td>
-                <td class="py-3 px-4 text-slate-400">Isi saldo Minecoins dulu</td>
-                <td class="py-3 px-4 text-sky-300 font-semibold">Langsung item via In-Game Gift</td>
+                <td id="cmpRowMethodLabel" class="py-3 px-4 text-slate-300 font-medium">Metode Pengiriman</td>
+                <td id="cmpMethodOfficial" class="py-3 px-4 text-slate-400">Isi saldo Minecoins dulu</td>
+                <td id="cmpMethodZwush" class="py-3 px-4 text-sky-300 font-semibold">Langsung item via In-Game Gift</td>
               </tr>
               <tr class="bg-[#08152E]">
-                <td class="py-3.5 px-4 font-extrabold text-white">Total Akhir Dibayar</td>
+                <td id="cmpRowTotalLabel" class="py-3.5 px-4 font-extrabold text-white">Total Akhir Dibayar</td>
                 <td id="cmpOfficialTotal" class="py-3.5 px-4 font-mono text-slate-400 line-through">-</td>
                 <td class="py-3.5 px-4">
                   <div class="flex flex-wrap items-center gap-2">
@@ -554,9 +561,9 @@
     <div class="max-w-6xl mx-auto space-y-6">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <span class="text-xs font-mono font-bold uppercase tracking-wider text-[#2D8CFF]">Pilih Produk</span>
+          <span id="catalogKicker" class="text-xs font-mono font-bold uppercase tracking-wider text-[#2D8CFF]">Pilih Produk</span>
           <h2 id="catalogSectionTitle" class="text-2xl sm:text-3xl font-black text-white mt-0.5">Katalog Lengkap The Hive</h2>
-          <p class="text-xs sm:text-sm text-slate-400 mt-1">Klik item mana saja untuk langsung checkout otomatis via QRIS.</p>
+          <p id="catalogSubtitle" class="text-xs sm:text-sm text-slate-400 mt-1">Klik item mana saja untuk langsung checkout otomatis via QRIS.</p>
         </div>
 
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
@@ -622,7 +629,7 @@
         <div class="w-9 h-9 rounded-xl overflow-hidden border border-[#254B8C] shrink-0" data-logo-slot></div>
         <div>
           <div class="font-extrabold text-white text-sm">Zwush Store</div>
-          <div class="text-[11px] text-slate-400">Layanan In-Game Gifting The Hive Minecraft Bedrock 24/7. Bukan afiliasi resmi Mojang Studios atau The Hive Games Ltd.</div>
+          <div id="footerTagline" class="text-[11px] text-slate-400">Layanan In-Game Gifting The Hive Minecraft Bedrock 24/7. Bukan afiliasi resmi Mojang Studios atau The Hive Games Ltd.</div>
         </div>
       </div>
 
@@ -630,7 +637,7 @@
         <button id="footerTermsBtn" type="button" onclick="openLegalModal('terms')" class="hover:text-white transition-colors">Syarat &amp; Ketentuan</button>
         <button id="footerPrivacyBtn" type="button" onclick="openLegalModal('privacy')" class="hover:text-white transition-colors">Kebijakan Privasi</button>
         <button id="footerRefundBtn" type="button" onclick="openLegalModal('refund')" class="hover:text-white transition-colors">Kebijakan Refund</button>
-        <a href="#" data-wa-support-link="1" target="_blank" rel="noopener noreferrer" class="text-emerald-400 font-bold hover:underline">WhatsApp Support</a>
+        <a id="footerWaSupportLink" href="#" data-wa-support-link="1" target="_blank" rel="noopener noreferrer" class="text-emerald-400 font-bold hover:underline">WhatsApp Support</a>
       </div>
     </div>
   </footer>
@@ -796,7 +803,7 @@
       <div id="checkoutStep2" class="hidden p-5 space-y-4 text-center">
         <div class="flex items-center justify-between text-xs bg-[#050D1E] px-3.5 py-2.5 rounded-xl border border-[#15284D]">
           <div class="text-left">
-            <span class="text-[10px] text-slate-400 block">ORDER ID</span>
+            <span id="qrisOrderIdLabel" class="text-[10px] text-slate-400 block">ORDER ID</span>
             <span id="qrisOrderId" class="font-mono font-bold text-white">-</span>
           </div>
           <div id="qrisExpiryWrap" class="text-right">
@@ -1086,6 +1093,7 @@
             <div class="flex items-center justify-between gap-2">
               <span id="buyerCancelFormTitle" class="text-xs font-extrabold text-white">Alasan Pembatalan Pesanan</span>
               <button
+                id="buyerCancelCloseBtn"
                 type="button"
                 onclick="toggleBuyerPaidCancelForm(false)"
                 class="text-[11px] text-slate-400 hover:text-white underline"
@@ -1094,14 +1102,14 @@
               </button>
             </div>
             <div id="buyerCancelQuickChips" class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="pickBuyerCancelReason('Tidak ingin menunggu antrean')" class="px-2 py-1 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-[10px] font-semibold text-slate-200 transition-colors">
+              <button id="buyerCancelChip1" type="button" onclick="pickBuyerCancelReason(this.textContent.trim())" class="px-2 py-1 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-[10px] font-semibold text-slate-200 transition-colors">
                 Tidak ingin menunggu antrean
               </button>
-              <button type="button" onclick="pickBuyerCancelReason('Salah pilih item / akun')" class="px-2 py-1 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-[10px] font-semibold text-slate-200 transition-colors">
+              <button id="buyerCancelChip2" type="button" onclick="pickBuyerCancelReason(this.textContent.trim())" class="px-2 py-1 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-[10px] font-semibold text-slate-200 transition-colors">
                 Salah pilih item / akun
               </button>
-              <button type="button" onclick="pickBuyerCancelReason('Ingin refund dana saja')" class="px-2 py-1 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-[10px] font-semibold text-slate-200 transition-colors">
-                Ingin refund saja
+              <button id="buyerCancelChip3" type="button" onclick="pickBuyerCancelReason(this.textContent.trim())" class="px-2 py-1 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-[10px] font-semibold text-slate-200 transition-colors">
+                Ingin refund dana saja
               </button>
             </div>
             <textarea
@@ -1118,6 +1126,7 @@
             <p id="buyerCancelError" class="hidden text-[11px] font-semibold text-red-400"></p>
             <div class="grid grid-cols-2 gap-2">
               <button
+                id="buyerCancelBackBtn"
                 type="button"
                 onclick="toggleBuyerPaidCancelForm(false)"
                 class="py-2 px-3 rounded-xl bg-[#0C1A35] hover:bg-[#14274E] border border-[#15284D] text-slate-300 font-bold text-xs transition-colors"
@@ -1205,7 +1214,7 @@
           <span id="qrisTotalCaption" class="text-[11px] text-slate-400 block">Total Bayar QRIS</span>
           <div id="qrisAmountDisplay" class="font-mono text-2xl font-black text-emerald-400">-</div>
           <div id="qrisLocalEstDisplay" class="hidden font-mono text-xs text-sky-300"></div>
-          <div class="text-xs text-slate-300">Target Gamertag: <strong id="qrisGamertagLabel" class="font-mono text-white">-</strong></div>
+          <div class="text-xs text-slate-300"><span id="qrisTargetGtPrefix">Target Gamertag:</span> <strong id="qrisGamertagLabel" class="font-mono text-white">-</strong></div>
         </div>
 
         <div id="paymentStatusBar" class="p-3 rounded-xl bg-[#050D1E] border border-[#15284D] flex items-center justify-center gap-2 text-xs text-sky-300">
@@ -1588,6 +1597,7 @@
     </div>
   </div>
 
-  <script defer src="./app.js?v=20261209k"></script>
+  <script defer src="./i18n.js?v=20261210a"></script>
+  <script defer src="./app.js?v=20261210a"></script>
 </body>
 </html>

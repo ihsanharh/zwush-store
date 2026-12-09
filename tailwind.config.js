@@ -2,6 +2,7 @@
 export default {
   content: [
     "./public/index.html",
+    "./public/i18n.js",
     "./public/app.js",
   ],
   theme: {

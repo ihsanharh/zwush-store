@@ -5,6 +5,7 @@
   let storefrontConfigState = "loading"; // "loading" | "ready" | "error"
   let regionMap = {};
   let regionsList = [];
+  let supportedLanguagesList = [];
   let categoriesList = [];
   let legalContentMap = null;
   let whatsappSupportNumber = "";
@@ -14,6 +15,7 @@
   const ACTIVE_ORDER_STORAGE_KEY = "zwush_active_order";
   const LOCAL_HISTORY_STORAGE_KEY = "zwush_order_history";
   const REGION_PREF_STORAGE_KEY = "zwush_region_override";
+  const LANG_PREF_STORAGE_KEY = "zwush_lang_override";
   const THEME_PREF_STORAGE_KEY = "zwush_theme_pref";
 
   let catalogItems = [];
@@ -27,6 +29,8 @@
 
   let savedPlayerGamertag = "";
   let activeRegion = null;
+  let activeLang = "id";
+  let manualLangOverride = "";
   let themePreference = "dark";
   let selectedCompareItemId = "";
   let activeCatalogCategory = "all";
@@ -81,8 +85,22 @@
     return "Rp " + Math.round(Number(idr) || 0).toLocaleString("id-ID");
   }
 
+  function tr(key, params) {
+    if (window.ZWUSH_I18N && typeof window.ZWUSH_I18N.t === "function") {
+      return window.ZWUSH_I18N.t(activeLang, key, params);
+    }
+    return key;
+  }
+
+  function getActiveLocale() {
+    const found = supportedLanguagesList.find((l) => l.code === activeLang);
+    if (found && found.locale) return found.locale;
+    const fallbackLocales = { id: "id-ID", en: "en-US", zh: "zh-CN", ja: "ja-JP", ko: "ko-KR" };
+    return fallbackLocales[activeLang] || "en-US";
+  }
+
   function isIdLang() {
-    return activeRegion ? activeRegion.lang === "id" : true;
+    return activeLang === "id";
   }
 
   function findCurrencyMeta(currency) {
@@ -118,15 +136,11 @@
     return digits;
   }
 
-  function formatRelativeTimeId(iso) {
-    if (!iso) return "baru saja";
-    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-    if (diffSec < 60) return diffSec + " detik lalu";
-    const mins = Math.floor(diffSec / 60);
-    if (mins < 60) return mins + " menit lalu";
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return hrs + " jam lalu";
-    return Math.floor(hrs / 24) + " hari lalu";
+  function formatRelativeTime(iso) {
+    if (window.ZWUSH_I18N && typeof window.ZWUSH_I18N.formatRelativeTime === "function") {
+      return window.ZWUSH_I18N.formatRelativeTime(iso, activeLang);
+    }
+    return "";
   }
 
   // =========================================================================
@@ -163,12 +177,11 @@
     const feedWrap = document.getElementById("liveOrderFeedWrap");
     const feedEl = document.getElementById("liveOrderFeedText");
     if (!feedEl) return;
-    const isId = activeRegion && isIdLang();
 
     if (liveFeedItems.length === 0) {
       if (statsLoadState === "loading") {
         if (feedWrap) feedWrap.classList.remove("hidden");
-        feedEl.textContent = isId ? "Memuat transaksi terbaru..." : "Loading recent orders...";
+        feedEl.textContent = tr("liveFeedLoading");
       } else if (feedWrap) {
         feedWrap.classList.add("hidden");
       }
@@ -177,9 +190,8 @@
 
     if (feedWrap) feedWrap.classList.remove("hidden");
     const entry = liveFeedItems[liveFeedIndex % liveFeedItems.length];
-    feedEl.textContent = isId
-      ? `${entry.user} baru saja membeli ${entry.item} (${entry.time})`
-      : `${entry.user} just ordered ${entry.item}`;
+    const timeLabel = formatRelativeTime(entry.createdAt);
+    feedEl.textContent = tr("liveFeedEntry", { user: entry.user, item: entry.item, time: timeLabel });
     replayAnimation(feedEl, "zwush-ticker-enter");
   }
 
@@ -190,27 +202,25 @@
   }
 
   function updateDynamicCatalogCounts() {
-    const isId = isIdLang();
     const totalCount = catalogItems.length;
 
     const navCatLink = document.getElementById("navLinkCatalog");
     if (navCatLink) {
       navCatLink.textContent = totalCount > 0
-        ? (isId ? `Katalog (${totalCount})` : `Catalog (${totalCount})`)
-        : (isId ? "Katalog" : "Catalog");
+        ? tr("navCatalogCount", { count: totalCount })
+        : tr("navCatalog");
     }
 
     const mobileCatLink = document.getElementById("mobileNavLinkCatalog");
     if (mobileCatLink) {
       mobileCatLink.textContent = totalCount > 0
-        ? (isId ? `Katalog Lengkap (${totalCount} Item)` : `Full Catalog (${totalCount} Items)`)
-        : (isId ? "Katalog Lengkap" : "Full Catalog");
+        ? tr("mobileNavCatalogCount", { count: totalCount })
+        : tr("mobileNavCatalog");
     }
   }
 
   function renderHeroStats() {
-    const isId = isIdLang();
-    const locale = isId ? "id-ID" : "en-US";
+    const locale = getActiveLocale();
     const countEl = document.getElementById("heroCompletedCount");
     const tokensEl = document.getElementById("heroTokensCount");
     const avgEl = document.getElementById("heroAvgDelivery");
@@ -218,29 +228,29 @@
     if (countEl) {
       if (typeof liveTotalCompleted === "number") {
         const formattedGifts = liveTotalCompleted.toLocaleString(locale);
-        countEl.textContent = isId ? `${formattedGifts}+ Gift Terkirim` : `${formattedGifts}+ Gifts Sent`;
+        countEl.textContent = tr("heroGiftsSent", { count: formattedGifts });
       } else {
-        countEl.textContent = statsLoadState === "loading" ? (isId ? "Memuat..." : "Loading...") : "-";
+        countEl.textContent = statsLoadState === "loading" ? tr("loadingShort") : "-";
       }
     }
 
     if (tokensEl) {
       if (typeof liveTotalTokensSent === "number") {
         const formattedTokens = liveTotalTokensSent.toLocaleString(locale);
-        tokensEl.textContent = isId ? `${formattedTokens}+ Gift Token` : `${formattedTokens}+ Gift Tokens`;
+        tokensEl.textContent = tr("heroGiftTokens", { count: formattedTokens });
       } else {
-        tokensEl.textContent = statsLoadState === "loading" ? (isId ? "Memuat..." : "Loading...") : "-";
+        tokensEl.textContent = statsLoadState === "loading" ? tr("loadingShort") : "-";
       }
     }
 
     if (avgEl) {
       if (typeof liveAvgDeliverySeconds === "number" && liveAvgDeliverySeconds > 0) {
         const secs = Math.round(liveAvgDeliverySeconds);
-        avgEl.textContent = isId ? `~${secs} Detik Setelah Bayar` : `~${secs} Seconds After Payment`;
+        avgEl.textContent = tr("heroAvgSecs", { secs });
       } else {
         avgEl.textContent = statsLoadState === "loading"
-          ? (isId ? "Memuat..." : "Loading...")
-          : (isId ? "Otomatis Setelah Bayar" : "Instant After Payment");
+          ? tr("loadingShort")
+          : tr("heroAvgInstant");
       }
     }
   }
@@ -350,7 +360,6 @@
   function triggerPromoBannerAction(idx) {
     const banner = promoBanners[idx];
     if (!banner) return;
-    const isId = isIdLang();
     const actionType = String(banner.actionType || "NONE").toUpperCase();
     const actionValue = String(banner.actionValue || "").trim();
 
@@ -397,9 +406,7 @@
       if (navigator.clipboard && actionValue) {
         navigator.clipboard.writeText(actionValue.toUpperCase()).catch(() => {});
       }
-      const msgText = isId
-        ? `Kode promo ${actionValue.toUpperCase()} siap dipakai di checkout!`
-        : `Promo code ${actionValue.toUpperCase()} is ready for checkout!`;
+      const msgText = tr("promoVoucherReady", { code: actionValue.toUpperCase() });
       document.querySelectorAll(".js-promo-voucher-toast").forEach((el) => {
         if (!actionValue) return;
         el.textContent = msgText;
@@ -429,7 +436,6 @@
       return;
     }
 
-    const isId = isIdLang();
     section.classList.remove("hidden");
     bindPromoCarouselGestures();
 
@@ -454,7 +460,7 @@
           priceBlockHtml = `
             <div class="pt-2 border-t border-[#15284D] space-y-1">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[10px] text-slate-500">Store</span>
+                <span class="text-[10px] text-slate-500">${escapeHtml(tr("storeWord"))}</span>
                 ${
                   savePct > 0
                     ? `<span class="font-mono text-xs text-slate-500 line-through">${officialFormatted}</span>
@@ -478,12 +484,12 @@
         const hasAction = b.actionType && b.actionType !== "NONE";
         const defaultCta =
           b.actionType === "CATEGORY"
-            ? (isId ? "Lihat Kategori →" : "Browse Category →")
+            ? tr("promoCtaCategory")
             : b.actionType === "VOUCHER"
-            ? (isId ? "Pakai Kode Promo →" : "Use Promo Code →")
+            ? tr("promoCtaVoucher")
             : b.actionType === "URL"
-            ? (isId ? "Lihat Info →" : "Learn More →")
-            : (isId ? "Beli Sekarang →" : "Buy Now →");
+            ? tr("promoCtaUrl")
+            : tr("promoCtaItem");
         const ctaText = b.ctaLabel || defaultCta;
 
         return `
@@ -669,7 +675,7 @@
             liveFeedItems = data.stats.recentOrders.map((o) => ({
               user: o.gamertag,
               item: o.itemName,
-              time: formatRelativeTimeId(o.createdAt),
+              createdAt: o.createdAt,
             }));
             liveFeedIndex = 0;
           }
@@ -690,17 +696,12 @@
     const bar = document.getElementById("maintenanceNoticeBar");
     const textEl = document.getElementById("maintenanceNoticeText");
     const createBtn = document.getElementById("createQrisOrderBtn");
-    const isId = isIdLang();
     const isActive = Boolean(liveMaintenance && liveMaintenance.active);
 
     if (bar && textEl) {
       if (isActive) {
-        const msg =
-          liveMaintenance.reason ||
-          (isId
-            ? "Pembaruan katalog & harga otomatis sedang berlangsung (±1 menit). Pemesanan baru dijeda sebentar..."
-            : "Automated catalog & price sync in progress (~1 min). New orders are briefly paused...");
-        textEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span><span><strong>${isId ? "Update Harian" : "Daily Sync"}:</strong> ${escapeHtml(msg)}</span>`;
+        const msg = liveMaintenance.reason || tr("maintDefault");
+        textEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span><span><strong>${escapeHtml(tr("maintTitle"))}:</strong> ${escapeHtml(msg)}</span>`;
         bar.classList.remove("hidden");
       } else {
         bar.classList.add("hidden");
@@ -803,7 +804,6 @@
   }
 
   function updateNavbarGamertagBadge() {
-    const isId = isIdLang();
     const dotEl = document.getElementById("accountStatusDot");
     const svgEl = document.getElementById("accountAvatarSvg");
     const initEl = document.getElementById("accountAvatarInitial");
@@ -822,11 +822,11 @@
       }
       if (popGtEl) popGtEl.textContent = savedPlayerGamertag;
       if (popStatusEl) {
-        popStatusEl.textContent = isId ? "Aktif" : "Active";
+        popStatusEl.textContent = tr("accActive");
         popStatusEl.className = "px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[10px] font-bold text-emerald-300";
       }
       if (menuBtn) {
-        menuBtn.title = `${savedPlayerGamertag} — ${isId ? "Akun & Riwayat Pesanan" : "Account & Order History"}`;
+        menuBtn.title = tr("accTitleWithGt", { gt: savedPlayerGamertag });
       }
     } else {
       if (dotEl) {
@@ -834,13 +834,13 @@
       }
       if (svgEl) svgEl.classList.remove("hidden");
       if (initEl) initEl.classList.add("hidden");
-      if (popGtEl) popGtEl.textContent = isId ? "Belum ada Gamertag" : "No Gamertag set";
+      if (popGtEl) popGtEl.textContent = tr("accNoGt");
       if (popStatusEl) {
-        popStatusEl.textContent = isId ? "Belum Diisi" : "Not Set";
+        popStatusEl.textContent = tr("accNotSet");
         popStatusEl.className = "px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 font-mono text-[10px] font-bold text-amber-300";
       }
       if (menuBtn) {
-        menuBtn.title = isId ? "Set Gamertag & Cek Riwayat" : "Set Gamertag & Order History";
+        menuBtn.title = tr("accTitleNoGt");
       }
     }
   }
@@ -873,9 +873,9 @@
 
     if (storefrontConfigState !== "ready" || regionsList.length === 0) {
       if (storefrontConfigState === "error") {
-        grid.innerHTML = `<button type="button" onclick="bootstrapStorefront()" class="col-span-4 py-1.5 px-2 rounded-lg border border-red-500/40 bg-red-500/10 text-red-300 font-bold text-[11px]">${isIdLang() ? "Gagal memuat wilayah — Coba lagi" : "Failed to load regions — Retry"}</button>`;
+        grid.innerHTML = `<button type="button" onclick="bootstrapStorefront()" class="col-span-4 py-1.5 px-2 rounded-lg border border-red-500/40 bg-red-500/10 text-red-300 font-bold text-[11px]">${escapeHtml(tr("regionLoadFail"))}</button>`;
       } else {
-        grid.innerHTML = `<div class="col-span-4 py-1.5 text-center text-[11px] text-slate-400">${isIdLang() ? "Memuat wilayah..." : "Loading regions..."}</div>`;
+        grid.innerHTML = `<div class="col-span-4 py-1.5 text-center text-[11px] text-slate-400">${escapeHtml(tr("regionLoading"))}</div>`;
       }
       return;
     }
@@ -889,6 +889,51 @@
       })
       .join("");
     syncAccountRegionButtons();
+  }
+
+  function renderAccountLanguageGrid() {
+    const grid = document.getElementById("accountLangGrid");
+    if (!grid) return;
+    const langs = supportedLanguagesList.length > 0
+      ? supportedLanguagesList
+      : [
+          { code: "id", label: "ID", nativeLabel: "Indonesia" },
+          { code: "en", label: "EN", nativeLabel: "English" },
+          { code: "zh", label: "中文", nativeLabel: "简体中文" },
+          { code: "ja", label: "日本語", nativeLabel: "日本語" },
+          { code: "ko", label: "한국어", nativeLabel: "한국어" },
+        ];
+    grid.innerHTML = langs
+      .map(
+        (l) =>
+          `<button type="button" data-lang-opt="${escapeHtml(l.code)}" title="${escapeHtml(l.nativeLabel || l.label)}" onclick="selectLanguageManual('${escapeHtml(l.code)}')" class="py-1.5 px-1 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-bold text-slate-200 flex items-center justify-center transition-colors">${escapeHtml(l.label)}</button>`
+      )
+      .join("");
+    syncAccountLanguageButtons();
+  }
+
+  function syncAccountLanguageButtons() {
+    document.querySelectorAll("[data-lang-opt]").forEach((btn) => {
+      const code = btn.getAttribute("data-lang-opt");
+      const active = code === activeLang;
+      btn.className = active
+        ? "py-1.5 px-1 rounded-lg border border-[#2D8CFF] bg-[#14274E] font-bold text-white flex items-center justify-center transition-colors"
+        : "py-1.5 px-1 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-[#2D8CFF] font-bold text-slate-200 flex items-center justify-center transition-colors";
+    });
+  }
+
+  function selectLanguageManual(langCode) {
+    const clean = String(langCode || "").trim().toLowerCase();
+    const valid = supportedLanguagesList.some((l) => l.code === clean);
+    if (!valid) return;
+    activeLang = clean;
+    manualLangOverride = clean;
+    try {
+      localStorage.setItem(LANG_PREF_STORAGE_KEY, clean);
+    } catch {}
+    document.documentElement.lang = activeLang;
+    syncAccountLanguageButtons();
+    applyRegionLocalization();
   }
 
   function syncAccountRegionButtons() {
@@ -938,14 +983,11 @@
   function saveInitialGamertag() {
     const input = document.getElementById("gtSetupInput");
     const errEl = document.getElementById("gtSetupError");
-    const isId = isIdLang();
     const val = (input ? input.value : "").trim();
 
     if (!val || val.length < 3 || val.length > 16) {
       if (errEl) {
-        errEl.textContent = isId
-          ? "Masukkan Gamertag Minecraft Bedrock (3–16 karakter)."
-          : "Please enter a valid Bedrock Gamertag (3–16 characters).";
+        errEl.textContent = tr("gtInvalidErr");
         errEl.classList.remove("hidden");
       }
       if (input) input.focus();
@@ -995,10 +1037,9 @@
 
     const toggleBtn = document.getElementById("navThemeToggleBtn");
     if (toggleBtn) {
-      const isId = isIdLang();
       const nextLabel = resolved === "light"
-        ? (isId ? "Ubah ke Mode Gelap" : "Switch to Dark Mode")
-        : (isId ? "Ubah ke Mode Terang" : "Switch to Light Mode");
+        ? tr("themeSwitchToDark")
+        : tr("themeSwitchToLight");
       toggleBtn.title = nextLabel;
       toggleBtn.setAttribute("aria-label", nextLabel);
     }
@@ -1081,22 +1122,17 @@
 
   function applyRegionLocalization() {
     if (!activeRegion) return;
-    const isId = isIdLang();
+    document.documentElement.lang = activeLang;
     syncAccountRegionButtons();
+    syncAccountLanguageButtons();
 
     const taxNoteEl = document.getElementById("catalogTaxNote");
     if (taxNoteEl) {
       if (activeRegion.taxLabel) {
         taxNoteEl.classList.remove("hidden");
-        if (activeRegion.taxMode === "inclusive") {
-          taxNoteEl.innerHTML = isId
-            ? `ⓘ Harga coret Store resmi sudah termasuk pajak digital (${escapeHtml(activeRegion.taxLabel)}). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">Tanpa Pajak Tambahan</span>).`
-            : `ⓘ Crossed-out official store prices already include local digital tax (${escapeHtml(activeRegion.taxLabel)}). Zwush Store prices are net (<span class="text-emerald-400 font-semibold">No Extra Tax</span>).`;
-        } else {
-          taxNoteEl.innerHTML = isId
-            ? `ⓘ Harga coret adalah estimasi harga Store resmi (termasuk ${escapeHtml(activeRegion.taxLabel)}). Harga di Zwush Store sudah harga bersih (<span class="text-emerald-400 font-semibold">Tanpa Pajak Tambahan</span>).`
-            : `ⓘ Crossed-out price reflects the official store estimate (incl. ${escapeHtml(activeRegion.taxLabel)}). Zwush Store prices are net (<span class="text-emerald-400 font-semibold">No Extra Tax</span>).`;
-        }
+        taxNoteEl.innerHTML = activeRegion.taxMode === "inclusive"
+          ? tr("taxNoteInclusiveHtml", { tax: escapeHtml(activeRegion.taxLabel) })
+          : tr("taxNoteExclusiveHtml", { tax: escapeHtml(activeRegion.taxLabel) });
       } else {
         taxNoteEl.classList.add("hidden");
         taxNoteEl.textContent = "";
@@ -1111,244 +1147,245 @@
         noticeBar.className = `hidden ${baseFloatingNotice}`;
       } else if (activeRegion.qrisSupported) {
         noticeBar.className = `${baseFloatingNotice} bg-[#08152E]/95 backdrop-blur-md border border-sky-500/30 text-sky-200`;
-        noticeText.innerHTML = `<span>🌏 <strong>QRIS Cross-Border (${escapeHtml(activeRegion.name)})</strong>: Prices shown in <strong>${escapeHtml(activeRegion.currency)}</strong> are estimates. QRIS charges in <strong>IDR</strong> and your ${escapeHtml(activeRegion.qrNetwork.split(" (")[0])} app converts automatically.</span>`;
+        noticeText.innerHTML = tr("regionCrossBorderHtml", {
+          name: escapeHtml(activeRegion.name),
+          currency: escapeHtml(activeRegion.currency),
+          network: escapeHtml(activeRegion.qrNetwork.split(" (")[0]),
+        });
       } else {
         const qrisCountries = regionsList.filter((r) => r.qrisSupported).map((r) => r.name);
         const qrisListText = qrisCountries.length > 1
           ? `${qrisCountries.slice(0, -1).join(", ")} & ${qrisCountries[qrisCountries.length - 1]}`
           : (qrisCountries[0] || "selected regions");
         noticeBar.className = `${baseFloatingNotice} bg-amber-950/90 backdrop-blur-md border border-amber-500/40 text-amber-200`;
-        noticeText.innerHTML = `<span>⚠ <strong>Region Notice (${escapeHtml(activeRegion.name)})</strong>: Automated QRIS checkout is currently only available in ${escapeHtml(qrisListText)}.</span>`;
+        noticeText.innerHTML = tr("regionUnsupportedHtml", {
+          name: escapeHtml(activeRegion.name),
+          list: escapeHtml(qrisListText),
+        });
       }
     }
 
-    const mapText = (id, idVal, enVal) => {
+    const setT = (id, key, params) => {
       const el = document.getElementById(id);
-      if (el) el.textContent = isId ? idVal : enVal;
+      if (el) el.textContent = tr(key, params);
     };
-    const mapHtml = (id, idVal, enVal) => {
+    const setH = (id, key, params) => {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = isId ? idVal : enVal;
+      if (el) el.innerHTML = tr(key, params);
     };
-    const mapPlaceholder = (id, idVal, enVal) => {
+    const setP = (id, key, params) => {
       const el = document.getElementById(id);
-      if (el) el.placeholder = isId ? idVal : enVal;
+      if (el) el.placeholder = tr(key, params);
     };
 
-    mapText("navLinkSteps", "Cara Pesan", "How It Works");
-    mapText("navLinkCompare", "Perbandingan Harga", "Price Comparison");
-    mapText("mobileNavLinkSteps", "Cara Pesan (4 Langkah)", "How It Works (4 Steps)");
-    mapText("mobileNavLinkCompare", "Perbandingan Harga", "Price Comparison");
+    setT("navLinkSteps", "navSteps");
+    setT("navLinkCompare", "navCompare");
+    setT("mobileNavLinkSteps", "mobileNavSteps");
+    setT("mobileNavLinkCompare", "mobileNavCompare");
     updateDynamicCatalogCounts();
-    mapText("accountPopoverCaption", "Akun Gamertag Bedrock", "Bedrock Gamertag Account");
-    mapText("accountChangeGtText", "Ubah Gamertag", "Change Gamertag");
-    mapText("accountCheckHistoryText", "Cek Semua Riwayat Pesanan", "View All Order History");
+    setT("accountPopoverCaption", "accCaption");
+    setT("accountChangeGtText", "accChangeGt");
+    setT("accountCheckHistoryText", "accCheckHistory");
     document.querySelectorAll(".js-theme-heading").forEach((el) => {
-      el.textContent = isId ? "Tampilan" : "Appearance";
+      el.textContent = tr("themeHeading");
     });
     document.querySelectorAll(".js-theme-system").forEach((el) => {
-      el.textContent = "Auto";
+      el.textContent = tr("themeSystem");
     });
     document.querySelectorAll(".js-theme-light").forEach((el) => {
-      el.textContent = isId ? "Terang" : "Light";
+      el.textContent = tr("themeLight");
     });
     document.querySelectorAll(".js-theme-dark").forEach((el) => {
-      el.textContent = isId ? "Gelap" : "Dark";
+      el.textContent = tr("themeDark");
     });
     syncQuickThemeButton(resolveEffectiveTheme(themePreference));
-    mapText("accountRegionHeading", "Wilayah & Mata Uang", "Region & Currency");
+    setT("accountLangHeading", "langHeading");
+    setT("accountRegionHeading", "regionHeading");
 
-    mapHtml(
-      "heroTitle",
-      'Beli Rank &amp; Kosmetik The Hive <span class="text-[#2D8CFF]">Jauh Lebih Hemat &amp; Murah</span>',
-      'Buy Official The Hive Ranks &amp; Cosmetics <span class="text-[#2D8CFF]">Way Cheaper &amp; Faster</span>'
-    );
-    mapText(
-      "heroSubtitle",
-      "Nggak perlu repot beli Minecoins sendiri atau bayar lebih mahal di store dalam game. Cukup masukkan Gamertag Minecraft Bedrock kamu, bayar lewat QRIS, dan item resmi The Hive langsung dikirim otomatis ke akunmu dalam hitungan menit.",
-      "Skip buying Minecoins manually or paying extra in-game store taxes. Enter your Minecraft Bedrock Gamertag, pay via QRIS, and receive official The Hive items automatically via in-game Gift within minutes."
-    );
-    mapText("heroPrimaryBtn", "Pilih Item di Katalog →", "Browse Catalog →");
-    mapText("heroSecondaryBtn", "Lihat Selisih Harga", "Compare Prices");
+    const crossBorderCodes = regionsList
+      .filter((r) => r.qrisSupported && r.code !== (storefrontConfig?.defaultRegion || "ID"))
+      .map((r) => r.code)
+      .join(", ");
+    setT("heroBadgeText", "heroBadge");
+    setH("heroTitle", "heroTitleHtml");
+    setT("heroSubtitle", "heroSubtitle");
+    setT("heroPrimaryBtn", "heroPrimaryBtn");
+    setT("heroSecondaryBtn", "heroSecondaryBtn");
+    setT("heroWhyHeading", "heroWhyHeading");
+    setT("heroFeat1Title", "heroFeat1Title");
+    setT("heroFeat1Desc", "heroFeat1Desc");
+    setT("heroFeat2Title", "heroFeat2Title");
+    setT("heroFeat2Desc", "heroFeat2Desc");
+    setT("heroFeat3Title", "heroFeat3Title");
+    setT("heroFeat3Desc", "heroFeat3Desc", { codes: crossBorderCodes || "MY, SG, CN, KR, JP" });
+    setT("heroEstDeliveryLabel", "heroEstDeliveryLabel");
 
-    mapText("stepsSectionTitle", "Cara Pesan dalam 4 Langkah Mudah", "How to Order in 4 Simple Steps");
-    mapText("compareSectionTitle", "Perbandingan Harga: Store Resmi vs. Zwush Store", "Price Comparison: Official Store vs. Zwush Store");
-    mapText(
+    setT("stepsKicker", "stepsKicker");
+    setT("stepsSectionTitle", "stepsTitle");
+    setT("stepsNoPasswordNote", "stepsNoPassword");
+    setT("step1Title", "step1Title");
+    setT("step1Desc", "step1Desc");
+    setT("step2Title", "step2Title");
+    setT("step2Desc", "step2Desc");
+    setT("step3Title", "step3Title");
+    setT("step3Desc", "step3Desc");
+    setT("step4Title", "step4Title");
+    setT("step4Desc", "step4Desc");
+
+    setT("compareKicker", "compareKicker");
+    setT("compareSectionTitle", "compareTitle");
+    setT(
       "compareSectionDesc",
-      activeRegion.taxLabel
-        ? `Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi (termasuk ${activeRegion.taxLabel}) dengan harga bersih di Zwush Store.`
-        : "Pilih item di bawah untuk melihat perbandingan langsung antara pembelian Minecoins di Store Resmi dengan harga di Zwush Store.",
-      activeRegion.taxLabel
-        ? `Select an item below to compare the official in-game Minecoins store price (incl. ${activeRegion.taxLabel}) against Zwush Store direct gifting price.`
-        : "Select an item below to compare the official in-game Minecoins store price against Zwush Store direct gifting price."
+      activeRegion.taxLabel ? "compareDescWithTax" : "compareDescNoTax",
+      activeRegion.taxLabel ? { tax: activeRegion.taxLabel } : undefined
     );
-
-    mapText("cmpTaxLabel", "Pajak Digital", "Digital Tax");
+    setT("cmpColDetail", "cmpColDetail");
+    setT("cmpColOfficial", "cmpColOfficial");
+    setT("cmpColZwush", "cmpColZwush");
+    setT("cmpRowBaseLabel", "cmpRowBaseLabel");
+    setT("cmpTaxLabel", "cmpTaxLabel");
+    setT("cmpRowMethodLabel", "cmpRowMethodLabel");
+    setT("cmpMethodOfficial", "cmpMethodOfficial");
+    setT("cmpMethodZwush", "cmpMethodZwush");
+    setT("cmpRowTotalLabel", "cmpRowTotalLabel");
     const taxRow = document.getElementById("cmpTaxRow");
     if (taxRow) {
       taxRow.classList.toggle("hidden", !activeRegion.taxLabel);
     }
 
-    mapText("catalogSectionTitle", "Katalog Lengkap The Hive", "Complete The Hive Catalog");
+    setT("catalogKicker", "catalogKicker");
+    setT("catalogSectionTitle", "catalogTitle");
+    setT("catalogSubtitle", "catalogSubtitle");
+    setP("catalogSearchInput", "catalogSearchPlaceholder");
     renderCatalogSortDropdown();
 
-    mapText("footerTermsBtn", "Syarat & Ketentuan", "Terms of Service");
-    mapText("footerPrivacyBtn", "Kebijakan Privasi", "Privacy Policy");
-    mapText("footerRefundBtn", "Kebijakan Refund", "Refund Policy");
+    setT("footerTagline", "footerTagline");
+    setT("footerTermsBtn", "footerTerms");
+    setT("footerPrivacyBtn", "footerPrivacy");
+    setT("footerRefundBtn", "footerRefund");
+    setT("footerWaSupportLink", "footerWaSupport");
 
-    mapText("historyModalTitle", "Cek Status & Riwayat Pesanan", "Check Order Status & History");
-    mapHtml(
-      "historyModalDesc",
-      'Masukkan <strong class="text-white">Gamertag Minecraft</strong>, <strong class="text-white">Order ID</strong>, atau <strong class="text-white">Nomor WhatsApp</strong> untuk mengecek status pembayaran QRIS maupun menyalin ulang struk transaksi.',
-      'Enter your <strong class="text-white">Minecraft Gamertag</strong>, <strong class="text-white">Order ID</strong>, or <strong class="text-white">WhatsApp Number</strong> to check QRIS status or copy your text receipt.'
-    );
-    mapText("historyInputLabel", "Gamertag, Order ID, atau No. WhatsApp", "Gamertag, Order ID, or WhatsApp Number");
-    mapText("searchHistoryBtn", "Cari", "Search");
-    mapText("historyTabLocalBtn", "Di Perangkat Ini", "This Device");
-    mapText("historyTabSearchBtn", "Hasil Pencarian", "Search Results");
-    mapText("historyFooterHint", "Butuh bantuan pesanan?", "Need help with an order?");
-    mapText("activeOrderBarOpenBtn", "Buka Pesanan →", "Open Order →");
+    setT("historyModalTitle", "historyModalTitle");
+    setH("historyModalDesc", "historyModalDescHtml");
+    setT("historyInputLabel", "historyInputLabel");
+    setP("historyQueryInput", "historyQueryPlaceholder");
+    setT("searchHistoryBtn", "historySearchBtn");
+    setT("historyTabLocalBtn", "historyTabLocal");
+    setT("historyTabSearchBtn", "historyTabSearch");
+    setT("historyFooterHint", "historyFooterHint");
+    setT("historySupportLink", "footerWaSupport");
+    setT("activeOrderBarOpenBtn", "activeOrderOpen");
     renderActiveOrderBar();
 
-    mapText("gtModalTitle", "Masuk dengan Gamertag Bedrock", "Sign In with Bedrock Gamertag");
-    mapHtml(
-      "gtModalDesc",
-      'Masukkan <strong class="text-white">Gamertag Minecraft Bedrock</strong> kamu supaya otomatis terisi saat checkout &amp; memudahkan pelacakan pesanan. <span class="text-sky-300">Tenang, Gamertag masih bisa diisi atau diubah kapan saja saat checkout.</span>',
-      'Enter your <strong class="text-white">Minecraft Bedrock Gamertag</strong> to auto-fill checkout &amp; track your orders easily. <span class="text-sky-300">No worries — you can still enter or change your Gamertag anytime at checkout.</span>'
-    );
-    mapHtml(
-      "gtSetupInputLabel",
-      'Username / Gamertag Minecraft Bedrock <span class="text-red-400">*</span>',
-      'Minecraft Bedrock Username / Gamertag <span class="text-red-400">*</span>'
-    );
-    mapText("saveGamertagBtn", "Simpan Gamertag & Masuk ke Toko", "Save Gamertag & Enter Store");
-    mapText("skipGamertagBtn", "Lihat-lihat Katalog Dulu →", "Just Browse Catalog First →");
-    mapText("createQrisOrderBtn", "Lanjut Bayar →", "Proceed to Payment →");
-    mapText("gtConfirmTitle", "Konfirmasi Gamertag Sebelum Bayar", "Confirm Gamertag Before Payment");
-    mapText("gtConfirmTargetLabel", "Target Gamertag Bedrock", "Target Bedrock Gamertag");
-    mapHtml(
-      "gtConfirmWarningHeading",
-      "<span>⚠</span><span>PERINGATAN PENTING: GAMERTAG TIDAK BOLEH SALAH</span>",
-      "<span>⚠</span><span>IMPORTANT WARNING: GAMERTAG MUST BE EXACT</span>"
-    );
-    mapHtml(
-      "gtConfirmWarningBody",
-      'Sistem <strong>tidak melakukan pengecekan validitas Gamertag</strong> sebelum gift dikirim. Hasil pengiriman baru diketahui di akhir proses in-game gifting The Hive (<span class="font-mono text-emerald-300">success</span>, <span class="font-mono text-red-300">player not found</span>, atau <span class="font-mono text-amber-300">already owned</span>). Pesanan yang sudah terkirim ke Gamertag yang salah <strong>tidak dapat dibatalkan atau di-refund</strong>. Pastikan huruf besar/kecil dan spasi 100% sesuai.',
-      'Our system <strong>does NOT pre-validate your Gamertag</strong> before sending. Delivery outcome is only known at the end of The Hive in-game gifting (<span class="font-mono text-emerald-300">success</span>, <span class="font-mono text-red-300">player not found</span>, or <span class="font-mono text-amber-300">already owned</span>). Orders delivered to an incorrect Gamertag <strong>cannot be cancelled or refunded</strong>. Double-check capitalization and spaces.'
-    );
-    mapText("confirmCreateQrisBtn", "Sudah Benar, Buat QRIS →", "Confirm & Generate QRIS →");
-    mapText("cancelGtConfirmBtn", "← Cek / Ubah Gamertag", "← Check / Edit Gamertag");
+    setT("gtModalTitle", "gtModalTitle");
+    setH("gtModalDesc", "gtModalDescHtml");
+    setH("gtSetupInputLabel", "gtSetupInputLabelHtml");
+    setP("gtSetupInput", "modalGamertagPlaceholder");
+    setT("saveGamertagBtn", "saveGamertagBtn");
+    setT("skipGamertagBtn", "skipGamertagBtn");
+    setT("createQrisOrderBtn", "proceedPaymentBtn");
+    setT("gtConfirmTitle", "gtConfirmTitle");
+    setT("gtConfirmTargetLabel", "gtConfirmTargetLabel");
+    setH("gtConfirmWarningHeading", "gtConfirmWarningHeadingHtml");
+    setH("gtConfirmWarningBody", "gtConfirmWarningBodyHtml");
+    setT("confirmCreateQrisBtn", "confirmCreateQrisBtn");
+    setT("cancelGtConfirmBtn", "cancelGtConfirmBtn");
+    setT("modalNonQrisNotice", "modalNonQrisNotice");
     updateNavbarGamertagBadge();
 
-    mapText("modalRegionPill", `${activeRegion.code} • ${activeRegion.currency}`, `${activeRegion.code} • ${activeRegion.currency}`);
-    mapText("modalPickerFieldLabel", "Item Pilihan (Klik untuk ganti)", "Selected Item (Click to change)");
-    mapText("modalPickerChangeText", "Ganti", "Change");
-    mapPlaceholder("modalPickerSearch", "Cari item katalog...", "Search catalog item...");
-    mapHtml(
-      "modalGamertagLabel",
-      'Username / Gamertag Bedrock <span class="text-red-400">*</span>',
-      'Minecraft Bedrock Username / Gamertag <span class="text-red-400">*</span>'
-    );
-    mapHtml(
-      "modalWaFieldLabel",
-      'No. WhatsApp <span class="text-slate-400 font-normal">(Opsional — untuk struk WA)</span>',
-      'WhatsApp Number <span class="text-slate-400 font-normal">(Optional — for WA receipt)</span>'
-    );
-    mapHtml(
-      "modalVoucherFieldLabel",
-      'Kode Voucher / Promo <span class="text-slate-400 font-normal">(Opsional)</span>',
-      'Voucher / Promo Code <span class="text-slate-400 font-normal">(Optional)</span>'
-    );
-    mapPlaceholder("modalVoucherInput", "Masukkan kode promo...", "Enter promo code...");
-    mapText("applyVoucherBtn", "Pakai", "Apply");
-    mapText("removeVoucherPillBtn", "Hapus", "Remove");
-    mapText("summaryOfficialLabel", "Harga Asli The Hive", "Official Hive Price");
-    mapText("summaryStoreDiscountLabel", "Diskon Zwush Store", "Zwush Store Discount");
-    mapText("summaryRemoveVoucherLink", "(Hapus)", "(Remove)");
-    mapText(
-      "summaryTotalLabel",
-      activeRegion.code === "ID" ? "Total Bayar QRIS" : "Estimated Total",
-      activeRegion.code === "ID" ? "Total Bayar QRIS" : "Estimated Total"
-    );
-    mapText("qrisExpiryLabel", "BATAS BAYAR", "EXPIRES IN");
-    mapText("qrisTotalCaption", "Total Bayar QRIS", "QRIS Billed Amount (IDR)");
-    mapText("downloadQrisBtn", "Simpan QRIS", "Save QRIS");
-    mapText("manualCheckBtn", "Cek Status", "Check Status");
-    mapText("qrisHowToPayTitle", "Cara Bayar QRIS", "How to Pay with QRIS");
-    mapHtml(
-      "qrisHowToPaySteps",
-      `<li>Buka aplikasi <strong>e-wallet</strong> (GoPay, DANA, OVO, ShopeePay) atau <strong>Mobile Banking</strong> (BCA, Mandiri, BRI, BNI, dll).</li>
-       <li>Pilih menu <strong>Scan QR / QRIS</strong>, lalu scan kode di atas. Jika pakai 1 HP, klik <strong>Simpan QRIS</strong> lalu pilih gambar dari galeri.</li>
-       <li>Pastikan nominal bayar <strong>tepat sampai 3 digit terakhir</strong> (kode unik) lalu selesaikan pembayaran sebelum timer habis.</li>
-       <li>Tunggu <strong>10–30 detik</strong> hingga terverifikasi otomatis (tanpa kirim bukti transfer), atau klik <strong>Cek Status</strong> bila belum berubah.</li>`,
-      `<li>Open your supported payment app (<strong>${escapeHtml(activeRegion.qrNetwork)}</strong>).</li>
-       <li>Tap <strong>Scan QR</strong> and scan the code above. If paying on the same phone, tap <strong>Save QRIS</strong> and upload the image from your gallery.</li>
-       <li>Verify the exact billed amount (including the last 3 unique digits) and complete payment before the timer expires.</li>
-       <li>Wait <strong>10–30 seconds</strong> for automatic verification (no receipt upload needed), or tap <strong>Check Status</strong> to refresh.</li>`
-    );
-    mapText("cancelOrderLinkBtn", "Batalkan / Ganti Pesanan Ini", "Cancel / Change This Order");
-    mapText("qrisSupportHintText", "Mengalami kendala pembayaran?", "Having trouble with payment?");
-    mapText("qrisSupportWaLink", "Chat WhatsApp Support →", "Chat WhatsApp Support →");
-    syncQrisSupportLink();
-    mapText("qrisPaidTitle", "Pembayaran Diterima!", "Payment Received!");
-    mapText("paidStep1Label", "Dibayar", "Paid");
-    mapText("paidStep2Label", "Dikirim", "Delivering");
-    mapText("paidStep3Label", "Selesai", "Done");
-    mapText("failedStep1Label", "Dibayar", "Paid");
-    mapText("failedStep2Label", "Gagal", "Failed");
-    mapText("failedStep3Label", "Selesai", "Done");
-    mapText("doneStep1Label", "Dibayar", "Paid");
-    mapText("doneStep2Label", "Dikirim", "Delivered");
-    mapText("doneStep3Label", "Selesai", "Done");
-    mapText("qrisPaidTotalLabel", "Total QRIS", "QRIS Total");
-    mapText("qrisFailedTotalLabel", "Total QRIS", "QRIS Total");
-    mapText("qrisPaidStatusPill", "LUNAS ✓", "PAID ✓");
-    mapText("qrisFailedPaidPill", "LUNAS ✓", "PAID ✓");
-    mapText("qrisUpgradeCreditLabel", "Kredit Pesanan Sebelumnya", "Previous Order Credit");
-    mapText("receiptCreditLabel", "Kredit Pesanan Sebelumnya", "Previous Order Credit");
-    mapText("tabRetryGtBtn", "Ganti Gamertag", "Change Gamertag");
-    mapText("tabExchangeItemBtn", "Ganti Item", "Switch Item");
-    mapText("tabRefundWaBtn", "Refund", "Refund");
-    mapText("retryGamertagLabel", "Masukkan Gamertag yang Benar", "Enter Correct Gamertag");
-    mapText("retryGamertagSubmitBtn", "Kirim Ulang ke Gamertag Ini →", "Resend to This Gamertag →");
-    mapText("retrySecondaryWaLink", "Ingin refund saja? Chat Admin WhatsApp →", "Prefer a refund? Chat WhatsApp Admin →");
-    mapText("exchangePanelTitle", "Pilih Item Pengganti", "Choose Replacement Item");
-    mapText("exchangeModeBundleBtn", "Tukar ≤ Kredit (Multi-Item)", "Swap ≤ Credit (Multi-Item)");
-    mapText("exchangeModeUpgradeBtn", "Upgrade (+ Selisih QRIS)", "Upgrade (+ Pay Diff)");
-    mapText("exchangeBundleTotalLabel", "Total Pilihan", "Selected Total");
-    mapText("exchangeBundleRemainingLabel", "Sisa Kredit", "Remaining Credit");
-    mapPlaceholder(
-      "exchangeItemSearch",
-      exchangeSubMode === "upgrade"
-        ? "Cari item upgrade (+ selisih QRIS)..."
-        : "Cari item pengganti...",
-      exchangeSubMode === "upgrade"
-        ? "Search upgrade item (+ pay difference)..."
-        : "Search replacement items..."
-    );
-    mapText("qrisFailedWaBtnText", "Hubungi Admin via WhatsApp →", "Contact Admin via WhatsApp →");
-    mapText("qrisExpiredTitle", "Pesanan Kadaluarsa / Dibatalkan", "Order Expired / Cancelled");
-    mapText("qrisExpiredBackBtnText", "Buat Pesanan Baru", "Create New Order");
-    mapText("qrisCancelledByLabel", "Dibatalkan oleh", "Cancelled by");
-    mapText("qrisCancelledReasonLabel", "Alasan", "Reason");
-    mapText("qrisCancelledAtLabel", "Waktu Batal", "Cancelled at");
-    mapText("qrisRefundedAtLabel", "Waktu Refund", "Refunded at");
-    mapText("qrisRefundNoteLabel", "Catatan Refund", "Refund Note");
-    mapText("receiptBadgeText", "PEMBAYARAN TERKONFIRMASI", "PAYMENT CONFIRMED");
-    mapText("receiptTitleText", "In-Game Gift Terkirim!", "In-Game Gift Delivered!");
-    mapHtml(
-      "receiptDescText",
-      "Item resmi The Hive telah dikirim otomatis lewat fitur <strong>in-game Gift</strong> ke username kamu. Silakan cek di lobby The Hive.",
-      "Your official The Hive item has been sent automatically via <strong>in-game Gift</strong> to your username. Check your lobby in The Hive."
-    );
-    mapText("receiptTextBoxLabel", "Lihat Pratinjau Struk Teks", "Preview Plain-Text Receipt");
-    mapText("receiptDateLabel", "Tanggal", "Date");
-    mapText("receiptUniqueCodeLabel", "Kode Unik QRIS", "QRIS Unique Code");
-    mapText("receiptTotalLabel", "Total Bayar QRIS", "Total Paid via QRIS");
-    mapText("copyFullReceiptBtn", "Salin Struk", "Copy Receipt");
-    mapText("copyOrderIdBtn", "Salin Order ID", "Copy Order ID");
-    mapText("receiptDoneBtn", "Selesai & Kembali ke Katalog", "Done & Back to Catalog");
+    const regionPillEl = document.getElementById("modalRegionPill");
+    if (regionPillEl) regionPillEl.textContent = `${activeRegion.code} • ${activeRegion.currency}`;
+    setT("modalPickerFieldLabel", "modalPickerFieldLabel");
+    setT("modalPickerChangeText", "modalPickerChangeText");
+    setP("modalPickerSearch", "modalPickerSearchPlaceholder");
+    setH("modalGamertagLabel", "modalGamertagLabelHtml");
+    setP("modalGamertag", "modalGamertagPlaceholder");
+    setH("modalWaFieldLabel", "modalWaFieldLabelHtml");
+    setH("modalVoucherFieldLabel", "modalVoucherFieldLabelHtml");
+    setP("modalVoucherInput", "modalVoucherPlaceholder");
+    setT("applyVoucherBtn", "applyVoucherBtn");
+    setT("removeVoucherPillBtn", "removeVoucherPillBtn");
+    setT("summaryOfficialLabel", "summaryOfficialLabel");
+    setT("summaryStoreDiscountLabel", "summaryStoreDiscountLabel");
+    setT("summaryRemoveVoucherLink", "summaryRemoveVoucherLink");
+    setT("summaryTotalLabel", activeRegion.code === "ID" ? "summaryTotalQrisLabel" : "summaryTotalEstLabel");
 
+    setT("qrisOrderIdLabel", "qrisOrderIdLabel");
+    setT("qrisExpiryLabel", "qrisExpiryLabel");
+    setT("qrisTotalCaption", "qrisTotalCaption");
+    setT("qrisTargetGtPrefix", "qrisTargetGtPrefix");
+    setT("downloadQrisBtn", "downloadQrisBtn");
+    setT("manualCheckBtn", "manualCheckBtn");
+    setT("qrisHowToPayTitle", "qrisHowToPayTitle");
+    setH("qrisHowToPaySteps", "qrisHowToPayStepsHtml", { network: escapeHtml(activeRegion.qrNetwork) });
+    setT("cancelOrderLinkBtn", "cancelOrderLinkBtn");
+    setT("qrisSupportHintText", "qrisSupportPaymentTrouble");
+    setT("qrisSupportWaLink", "qrisSupportWaLink");
+    syncQrisSupportLink();
+    setT("qrisPaidTitle", "paidTitleDelivering");
+    setT("paidStep1Label", "paidStep1Label");
+    setT("paidStep2Label", "paidStep2Delivering");
+    setT("paidStep3Label", "paidStep3Label");
+    setT("failedStep1Label", "paidStep1Label");
+    setT("failedStep2Label", "failedStep2Failed");
+    setT("failedStep3Label", "paidStep3Label");
+    setT("doneStep1Label", "paidStep1Label");
+    setT("doneStep2Label", "doneStep2Delivered");
+    setT("doneStep3Label", "paidStep3Label");
+    setT("qrisPaidTotalLabel", "qrisTotalLabel");
+    setT("qrisFailedTotalLabel", "qrisTotalLabel");
+    setT("qrisCancelledTotalLabel", "qrisTotalLabel");
+    setT("qrisPaidStatusPill", "statusPaidPill");
+    setT("qrisFailedPaidPill", "statusPaidPill");
+    setT("qrisUpgradeCreditLabel", "qrisUpgradeCreditLabel");
+    setT("receiptCreditLabel", "receiptCreditLabel");
+    setT("tabRetryGtBtn", "tabRetryGtBtn");
+    setT("tabExchangeItemBtn", "tabExchangeItemBtn");
+    setT("tabRefundWaBtn", "tabRefundWaBtn");
+    setT("retryGamertagLabel", "retryGamertagLabel");
+    setP("retryGamertagInput", "retryGamertagPlaceholder");
+    setT("retryGamertagSubmitBtn", "retryGamertagSubmitBtn");
+    setT("retrySecondaryWaLink", "retrySecondaryWaLink");
+    setT("exchangePanelTitle", "exchangePanelTitle");
+    setT("exchangeModeBundleBtn", "exchangeModeBundleBase");
+    setT("exchangeModeUpgradeBtn", "exchangeModeUpgradeBase");
+    setT("exchangeBundleTotalLabel", "exchangeBundleTotalLabel");
+    setT("exchangeBundleRemainingLabel", "exchangeBundleRemainingLabel");
+    setP(
+      "exchangeItemSearch",
+      exchangeSubMode === "upgrade" ? "exchangeSearchUpgradePlaceholder" : "exchangeSearchBundlePlaceholder"
+    );
+    setT("qrisFailedWaBtnText", "qrisFailedContactAdminBtn");
+    setT("openBuyerCancelFormBtn", "openBuyerCancelFormBtn");
+    setT("buyerCancelFormTitle", "buyerCancelFormTitle");
+    setT("buyerCancelCloseBtn", "buyerCancelCloseBtn");
+    setT("buyerCancelChip1", "buyerCancelChip1");
+    setT("buyerCancelChip2", "buyerCancelChip2");
+    setT("buyerCancelChip3", "buyerCancelChip3");
+    setP("buyerCancelReasonInput", "buyerCancelInputPlaceholder");
+    setT("buyerCancelNotice", "buyerCancelNotice");
+    setT("buyerCancelBackBtn", "buyerCancelBackBtn");
+    setT("buyerCancelConfirmBtn", "buyerCancelConfirmBtn");
+    setT("qrisExpiredTitle", "titleCancelled");
+    setT("qrisExpiredBackBtnText", "qrisExpiredBackBtnText");
+    setT("qrisCancelledByLabel", "cancelledByLabel");
+    setT("qrisCancelledReasonLabel", "cancelledReasonLabel");
+    setT("qrisCancelledAtLabel", "cancelledAtLabel");
+    setT("qrisRefundedAtLabel", "refundedAtLabel");
+    setT("qrisRefundNoteLabel", "refundNoteLabel");
+    setT("receiptBadgeText", "receiptBadgeText");
+    setT("receiptTitleText", "receiptTitleText");
+    setH("receiptDescText", "receiptDescHtml");
+    setT("receiptTextBoxLabel", "receiptTextBoxLabel");
+    setT("receiptDateLabel", "receiptDateLabel");
+    setT("receiptUniqueCodeLabel", "receiptUniqueCodeLabel");
+    setT("receiptTotalLabel", "receiptTotalLabel");
+    setT("copyFullReceiptBtn", "copyFullReceiptBtn");
+    setT("copyOrderIdBtn", "copyOrderIdBtn");
+    setT("copyReceiptToast", "copyReceiptToast");
+    setT("receiptDoneBtn", "receiptDoneBtn");
+
+    renderMaintenanceBanner();
     renderHeroStats();
     renderCurrentLiveFeed();
     renderComparisonTable();
@@ -1356,6 +1393,10 @@
     renderPromoCarousel();
     if (currentModalItem) {
       updateModalPriceSummary();
+    }
+    const step2 = document.getElementById("checkoutStep2");
+    if (currentOrderData && step2 && !step2.classList.contains("hidden")) {
+      applyLiveOrderStatus(currentOrderData.status, null);
     }
     const step3 = document.getElementById("checkoutStep3");
     if (currentOrderData && step3 && !step3.classList.contains("hidden")) {
@@ -1387,6 +1428,13 @@
       storefrontConfig = cfg;
       whatsappSupportNumber = String(cfg.whatsappSupportNumber || "").replace(/\D/g, "");
       regionsList = cfg.regions;
+      supportedLanguagesList = Array.isArray(cfg.supportedLanguages) ? cfg.supportedLanguages : [];
+      try {
+        const savedLang = (localStorage.getItem(LANG_PREF_STORAGE_KEY) || "").trim().toLowerCase();
+        manualLangOverride = supportedLanguagesList.some((l) => l.code === savedLang) ? savedLang : "";
+      } catch {
+        manualLangOverride = "";
+      }
       regionMap = {};
       for (const r of regionsList) {
         if (r && r.code) regionMap[String(r.code).toUpperCase()] = r;
@@ -1396,6 +1444,7 @@
       storefrontConfigState = "ready";
 
       syncStaticWaSupportLinks();
+      renderAccountLanguageGrid();
       renderAccountRegionGrid();
       return true;
     } catch {
@@ -1416,7 +1465,12 @@
     if (persist) {
       try {
         localStorage.setItem(REGION_PREF_STORAGE_KEY, activeRegion.code);
+        localStorage.removeItem(LANG_PREF_STORAGE_KEY);
       } catch {}
+      manualLangOverride = "";
+      activeLang = activeRegion.lang || "en";
+    } else {
+      activeLang = manualLangOverride || activeRegion.lang || "en";
     }
     applyRegionLocalization();
     if (loadedCatalogCurrency && loadedCatalogCurrency !== activeRegion.currency) {
@@ -1500,15 +1554,14 @@
   }
 
   function renderComparisonTable() {
-    const isId = isIdLang();
     const selectedLabel = document.getElementById("compareSelectedLabel");
     const optionsBox = document.getElementById("compareDropdownOptions");
 
     if (catalogItems.length === 0) {
       if (selectedLabel) {
         selectedLabel.textContent = catalogLoadState === "error"
-          ? (isId ? "Gagal memuat katalog" : "Failed to load catalog")
-          : (isId ? "Memuat katalog..." : "Loading catalog...");
+          ? tr("catalogLoadFailShort")
+          : tr("catalogLoading");
       }
       if (optionsBox) optionsBox.innerHTML = "";
       return;
@@ -1570,28 +1623,28 @@
       if (cmpTaxEl) {
         if (cp.taxLabel && cp.officialTaxDisplay > 0) {
           cmpTaxEl.textContent = cp.taxMode === "inclusive"
-            ? `${formatServerMoney(cp.officialTaxDisplay, cp.currency)} (${cp.taxLabel} incl.)`
-            : `+ ${formatServerMoney(cp.officialTaxDisplay, cp.currency)} (${cp.taxLabel})`;
+            ? tr("cmpTaxIncl", { amount: formatServerMoney(cp.officialTaxDisplay, cp.currency), tax: cp.taxLabel })
+            : tr("cmpTaxExcl", { amount: formatServerMoney(cp.officialTaxDisplay, cp.currency), tax: cp.taxLabel });
         } else {
           cmpTaxEl.textContent = "-";
         }
       }
       if (cmpZwushTaxEl) {
         cmpZwushTaxEl.textContent = cp.taxLabel
-          ? (isId ? "Rp 0 (Bebas Pajak)" : `${formatServerMoney(0, cp.currency)} (No Tax)`)
+          ? tr("cmpNoTax", { amount: formatServerMoney(0, cp.currency) })
           : "-";
       }
       document.getElementById("cmpOfficialTotal").textContent = formatServerMoney(cp.officialTotalDisplay, cp.currency);
       document.getElementById("cmpZwushTotal").textContent = formatServerMoney(cp.storePriceDisplay, cp.currency);
-      document.getElementById("cmpSavingsBadge").textContent = isId
-        ? `Hemat ${formatServerMoney(cp.totalSavedDisplay, cp.currency)}`
-        : `Save ${formatServerMoney(cp.totalSavedDisplay, cp.currency)}`;
+      document.getElementById("cmpSavingsBadge").textContent = tr("cmpSaveBadge", {
+        amount: formatServerMoney(cp.totalSavedDisplay, cp.currency),
+      });
     } else {
       document.getElementById("cmpOfficialBase").textContent = formatIdrExact(item.price);
       document.getElementById("cmpZwushBase").textContent = formatIdrExact(item.price);
       document.getElementById("cmpOfficialTotal").textContent = formatIdrExact(item.price);
       document.getElementById("cmpZwushTotal").textContent = formatIdrExact(item.price);
-      document.getElementById("cmpSavingsBadge").textContent = isId ? "Hemat Rp 0" : "Save Rp 0";
+      document.getElementById("cmpSavingsBadge").textContent = tr("cmpSaveBadge", { amount: formatIdrExact(0) });
     }
   }
 
@@ -1648,25 +1701,24 @@
   }
 
   const CATALOG_SORT_OPTIONS = [
-    { id: "popular", labelId: "Urutkan: Terlaris", labelEn: "Sort: Best Selling" },
-    { id: "price-asc", labelId: "Harga Termurah", labelEn: "Lowest Price" },
-    { id: "price-desc", labelId: "Harga Termahal", labelEn: "Highest Price" },
-    { id: "discount-desc", labelId: "Diskon Terbesar", labelEn: "Biggest Discount" },
-    { id: "name-asc", labelId: "Nama A–Z", labelEn: "Name A–Z" },
-    { id: "name-desc", labelId: "Nama Z–A", labelEn: "Name Z–A" },
+    { id: "popular", key: "sortPopular" },
+    { id: "price-asc", key: "sortPriceAsc" },
+    { id: "price-desc", key: "sortPriceDesc" },
+    { id: "discount-desc", key: "sortDiscountDesc" },
+    { id: "name-asc", key: "sortNameAsc" },
+    { id: "name-desc", key: "sortNameDesc" },
   ];
 
   function renderCatalogSortDropdown() {
-    const isId = isIdLang();
     const btn = document.getElementById("catalogSortDropdownBtn");
     const labelEl = document.getElementById("catalogSortSelectedLabel");
     const optionsEl = document.getElementById("catalogSortDropdownOptions");
     const current = CATALOG_SORT_OPTIONS.find((o) => o.id === catalogSortBy) || CATALOG_SORT_OPTIONS[0];
     if (btn) {
-      btn.setAttribute("aria-label", isId ? "Urutkan katalog" : "Sort catalog");
+      btn.setAttribute("aria-label", tr("sortLabel"));
     }
     if (labelEl) {
-      labelEl.textContent = isId ? current.labelId : current.labelEn;
+      labelEl.textContent = tr(current.key);
     }
     if (optionsEl) {
       optionsEl.innerHTML = CATALOG_SORT_OPTIONS.map((opt) => {
@@ -1683,7 +1735,7 @@
                 : "text-slate-300 hover:bg-[#14274E] hover:text-white font-medium"
             }"
           >
-            <span class="truncate">${escapeHtml(isId ? opt.labelId : opt.labelEn)}</span>
+            <span class="truncate">${escapeHtml(tr(opt.key))}</span>
             ${active ? '<span class="text-[#2D8CFF] font-mono text-[11px] shrink-0">✓</span>' : ""}
           </button>
         `;
@@ -1716,9 +1768,8 @@
   let lastCategoryTabsKey = "";
 
   function renderCatalog() {
-    const isId = isIdLang();
     const tabsEl = document.getElementById("categoryTabsContainer");
-    const nextTabsKey = `${categoriesList.length}:${catalogItems.length}:${activeCatalogCategory}:${isId ? 1 : 0}`;
+    const nextTabsKey = `${categoriesList.length}:${catalogItems.length}:${activeCatalogCategory}:${activeLang}`;
     if (tabsEl && nextTabsKey !== lastCategoryTabsKey) {
       lastCategoryTabsKey = nextTabsKey;
       const catCounts = {};
@@ -1730,6 +1781,7 @@
         const count = cat.id === "all" ? catalogItems.length : (catCounts[cat.id] || 0);
         if (cat.id !== "all" && count === 0) return "";
         const active = activeCatalogCategory === cat.id;
+        const catLabel = (cat.labels && cat.labels[activeLang]) || (isIdLang() ? cat.labelId : cat.labelEn) || cat.id;
         return `
           <button
             type="button"
@@ -1740,7 +1792,7 @@
                 : "bg-[#0C1A35] border-[#15284D] hover:border-[#254B8C] text-slate-300"
             }"
           >
-            <span>${isId ? cat.labelId : cat.labelEn}</span>
+            <span>${escapeHtml(catLabel)}</span>
             <span class="font-mono text-[10px] ${active ? "text-[#061638]/80" : "text-slate-400"}">(${count})</span>
           </button>
         `;
@@ -1801,14 +1853,14 @@
       const isConfigErr = storefrontConfigState === "error";
       gridEl.innerHTML = `
         <div class="col-span-full p-8 rounded-2xl bg-[#0C1A35] border border-[#254B8C] text-center space-y-3">
-          <div class="text-sm font-bold text-white">${isId ? "Gagal memuat konfigurasi & katalog live dari server." : "Failed to load live store configuration & catalog from server."}</div>
-          <p class="text-xs text-slate-400">${isId ? "Periksa koneksi internet kamu lalu coba muat ulang." : "Please check your connection and try reloading."}</p>
+          <div class="text-sm font-bold text-white">${escapeHtml(tr("catalogErrTitle"))}</div>
+          <p class="text-xs text-slate-400">${escapeHtml(tr("catalogErrDesc"))}</p>
           <button
             type="button"
             onclick="${isConfigErr ? "bootstrapStorefront()" : "hydrateFromBackend()"}"
             class="px-4 py-2.5 rounded-xl bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-xs transition-colors"
           >
-            ${isId ? "Muat Ulang Katalog" : "Reload Catalog"}
+            ${escapeHtml(tr("catalogReloadBtn"))}
           </button>
         </div>
       `;
@@ -1819,11 +1871,11 @@
       if (paginationEl) paginationEl.classList.add("hidden");
       gridEl.innerHTML = `
         <div class="col-span-full p-8 rounded-2xl bg-[#0C1A35] border border-[#15284D] text-center space-y-3">
-          <div class="text-sm font-bold text-white">${isId ? "Item tidak ditemukan di katalog." : "No matching items found."}</div>
-          <p class="text-xs text-slate-400">${isId ? "Coba kata kunci lain atau hapus pencarian." : "Try a different keyword or clear search."}</p>
+          <div class="text-sm font-bold text-white">${escapeHtml(tr("catalogEmptyTitle"))}</div>
+          <p class="text-xs text-slate-400">${escapeHtml(tr("catalogEmptyDesc"))}</p>
           ${
             query
-              ? `<button type="button" onclick="clearCatalogSearch()" class="px-4 py-2 rounded-xl bg-[#14274E] hover:bg-[#1E3A6E] border border-[#254B8C] text-sky-300 font-bold text-xs transition-colors">${isId ? "Reset Pencarian" : "Clear Search"}</button>`
+              ? `<button type="button" onclick="clearCatalogSearch()" class="px-4 py-2 rounded-xl bg-[#14274E] hover:bg-[#1E3A6E] border border-[#254B8C] text-sky-300 font-bold text-xs transition-colors">${escapeHtml(tr("resetSearch"))}</button>`
               : ""
           }
         </div>
@@ -1865,7 +1917,7 @@
               <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${badge.label}</span>
               ${
                 item.popular
-                  ? `<span class="zwush-stage-pill absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 font-mono text-[9px] font-bold text-emerald-300">POPULAR</span>`
+                  ? `<span class="zwush-stage-pill absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 font-mono text-[9px] font-bold text-emerald-300">${escapeHtml(tr("popularBadge"))}</span>`
                   : `<span class="zwush-stage-num absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded font-mono text-[10px] text-slate-300">${escapeHtml(item.num)}</span>`
               }
               ${artworkHtml}
@@ -1875,7 +1927,7 @@
               <h3 class="line-clamp-2 min-h-[2.4rem] sm:min-h-[2.6rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(item.name)}</h3>
               <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.coins)}${
                 item.soldCount > 0
-                  ? ` • <span class="text-slate-300 font-semibold">${item.soldCount.toLocaleString(isId ? "id-ID" : "en-US")} ${isId ? "terjual" : "sold"}</span>`
+                  ? ` • <span class="text-slate-300 font-semibold">${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
                   : ""
               }</div>
             </div>
@@ -1885,7 +1937,7 @@
                 ${
                   savePct > 0
                     ? `<div class="flex items-center gap-1.5 min-w-0">
-                        <span class="text-[10px] text-slate-500 shrink-0">Store</span>
+                        <span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>
                         <span class="font-mono text-[11px] text-slate-500 line-through truncate">${officialFormatted}</span>
                         <span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>
                       </div>`
@@ -1898,7 +1950,7 @@
                 onclick="event.stopPropagation(); openCheckoutModal('${escapeHtml(item.id)}')"
                 class="w-full py-2.5 sm:py-3 px-3 rounded-xl bg-[#16A34A] group-hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm text-center shadow-sm transition-colors"
               >
-                ${isId ? "Beli Sekarang" : "Buy Now"}
+                ${escapeHtml(tr("buyNowBtn"))}
               </button>
             </div>
           </div>
@@ -1908,9 +1960,11 @@
 
     if (paginationEl) {
       const endIdx = Math.min(startIdx + visibleItems.length, totalFiltered);
-      const rangeText = isId
-        ? `Menampilkan <strong class="text-white">${startIdx + 1}–${endIdx}</strong> dari <strong class="text-white">${totalFiltered}</strong> item`
-        : `Showing <strong class="text-white">${startIdx + 1}–${endIdx}</strong> of <strong class="text-white">${totalFiltered}</strong> items`;
+      const rangeText = tr("paginationShowingHtml", {
+        start: startIdx + 1,
+        end: endIdx,
+        total: totalFiltered,
+      });
 
       let controlsHtml = "";
       if (totalPages > 1) {
@@ -1946,7 +2000,7 @@
               ${currentCatalogPage <= 1 ? "disabled" : ""}
               class="min-h-[38px] px-3 rounded-xl bg-[#0C1A35] hover:bg-[#14274E] disabled:opacity-40 disabled:cursor-not-allowed border border-[#15284D] hover:border-[#2D8CFF] text-slate-200 font-bold text-xs transition-colors"
             >
-              ← ${isId ? "Prev" : "Prev"}
+              ← ${escapeHtml(tr("prevPage"))}
             </button>
             ${pageButtons}
             <button
@@ -1955,7 +2009,7 @@
               ${currentCatalogPage >= totalPages ? "disabled" : ""}
               class="min-h-[38px] px-3 rounded-xl bg-[#0C1A35] hover:bg-[#14274E] disabled:opacity-40 disabled:cursor-not-allowed border border-[#15284D] hover:border-[#2D8CFF] text-slate-200 font-bold text-xs transition-colors"
             >
-              ${isId ? "Next" : "Next"} →
+              ${escapeHtml(tr("nextPage"))} →
             </button>
           </div>
         `;
@@ -2002,12 +2056,11 @@
     const silent = Boolean(options && options.silent);
     const input = document.getElementById("modalVoucherInput");
     const feedback = document.getElementById("voucherFeedbackText");
-    const isId = isIdLang();
     const code = (input ? input.value : "").trim().toUpperCase();
 
     if (!code) {
       if (!silent && feedback) {
-        feedback.textContent = isId ? "Masukkan kode voucher terlebih dahulu." : "Please enter a voucher code first.";
+        feedback.textContent = tr("voucherEmptyErr");
         feedback.className = "mt-1 text-[11px] text-amber-400";
         feedback.classList.remove("hidden");
       }
@@ -2034,7 +2087,7 @@
       if (!res.ok || !data.success) {
         appliedVoucher = null;
         if (feedback) {
-          feedback.textContent = data.message || (isId ? "Kode voucher tidak valid." : "Invalid voucher code.");
+          feedback.textContent = data.message || tr("voucherInvalidErr");
           feedback.className = "mt-1 text-[11px] text-red-400";
           feedback.classList.remove("hidden");
         }
@@ -2057,9 +2110,7 @@
       }
       appliedVoucher = null;
       if (!silent && feedback) {
-        feedback.textContent = isId
-          ? "Gagal memvalidasi voucher ke server. Coba lagi sebentar."
-          : "Unable to validate voucher with server. Please try again.";
+        feedback.textContent = tr("voucherNetworkErr");
         feedback.className = "mt-1 text-[11px] text-red-400";
         feedback.classList.remove("hidden");
       }
@@ -2074,7 +2125,6 @@
 
   function updateModalPriceSummary() {
     if (!currentModalItem) return;
-    const isId = isIdLang();
     const p = getActiveCheckoutPricing();
     const cur = p?.currency || currentModalItem.currency || activeRegion.currency || "IDR";
     const storeDiscount = Number(p?.storeDiscountDisplay) || 0;
@@ -2101,12 +2151,8 @@
     if (officialLabel) {
       officialLabel.textContent =
         storeDiscount > 0
-          ? isId
-            ? "Harga Asli The Hive"
-            : "Official Hive Price"
-          : isId
-          ? "Harga Item"
-          : "Item Price";
+          ? tr("summaryOfficialLabel")
+          : tr("summaryItemPriceLabel");
     }
     if (officialValue) {
       officialValue.textContent = formatServerMoney(
@@ -2123,9 +2169,7 @@
       if (storeDiscount > 0) {
         storeDiscountRow.classList.remove("hidden");
         storeDiscountRow.classList.add("flex");
-        storeDiscountLabel.textContent = isId
-          ? `Diskon Zwush Store (-${storeDiscountPct}%)`
-          : `Zwush Store Discount (-${storeDiscountPct}%)`;
+        storeDiscountLabel.textContent = tr("summaryStoreDiscountPct", { pct: storeDiscountPct });
         storeDiscountValue.textContent = `- ${formatServerMoney(storeDiscount, cur)}`;
       } else {
         storeDiscountRow.classList.add("hidden");
@@ -2162,9 +2206,10 @@
     if (savingsNote) {
       if (totalSavedDisplay > 0) {
         savingsNote.classList.remove("hidden");
-        savingsNote.textContent = isId
-          ? `Total hemat ${formatServerMoney(totalSavedDisplay, cur)} (${totalSavedPct}%)`
-          : `You save ${formatServerMoney(totalSavedDisplay, cur)} (${totalSavedPct}%)`;
+        savingsNote.textContent = tr("summaryTotalSave", {
+          amount: formatServerMoney(totalSavedDisplay, cur),
+          pct: totalSavedPct,
+        });
       } else {
         savingsNote.classList.add("hidden");
       }
@@ -2173,7 +2218,7 @@
     const idrSubNote = document.getElementById("summaryIdrSubNote");
     if (cur !== "IDR" && idrSubNote && finalTotalIdr > 0) {
       idrSubNote.classList.remove("hidden");
-      idrSubNote.textContent = `Billed ${formatIdrExact(finalTotalIdr)} via QRIS`;
+      idrSubNote.textContent = tr("summaryBilledIdrSub", { amount: formatIdrExact(finalTotalIdr) });
     } else if (idrSubNote) {
       idrSubNote.classList.add("hidden");
     }
@@ -2298,7 +2343,6 @@
   }
 
   async function cancelActiveOrderAndBack() {
-    const isId = isIdLang();
     if (currentOrderData && currentOrderData.access_token) {
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(currentOrderData.order_id)}/cancel`, {
@@ -2313,10 +2357,7 @@
         if (res.status === 400) {
           const errData = await res.json().catch(() => ({}));
           showQrisFeedback(
-            errData.message ||
-              (isId
-                ? "Pesanan ini sudah dibayar/diproses dan tidak dapat dibatalkan."
-                : "This order was already paid/processed and cannot be cancelled."),
+            errData.message || tr("cannotCancelPaidErr"),
             "red"
           );
           await checkPaymentOnce(false);
@@ -2439,8 +2480,7 @@
       return;
     }
 
-    const isId = isIdLang();
-    const meta = getHistoryStatusMeta(st === "BUNDLE_PARTIAL_FAILED" ? "FAILED" : st, isId);
+    const meta = getHistoryStatusMeta(st === "BUNDLE_PARTIAL_FAILED" ? "FAILED" : st);
     if (dot) {
       dot.className =
         st === "FAILED" || st === "BUNDLE_PARTIAL_FAILED"
@@ -2453,7 +2493,7 @@
       textEl.innerHTML = `<span class="font-mono font-bold text-white">${escapeHtml(activeOrd.order_id)}</span> <span class="text-slate-400">•</span> <span>${escapeHtml(activeOrd.item_name || "-")}</span> <span class="text-slate-400">•</span> <span class="font-mono text-[11px] font-bold text-sky-300">${escapeHtml(meta.label)}</span>`;
     }
     if (btnEl) {
-      btnEl.textContent = isId ? "Buka Pesanan →" : "Open Order →";
+      btnEl.textContent = tr("activeOrderOpen");
     }
     bar.classList.remove("hidden");
   }
@@ -2501,9 +2541,8 @@
   }
 
   function buildPlainTextReceipt(order) {
-    const isId = isIdLang();
     const dt = order.created_at ? new Date(order.created_at) : new Date();
-    const dateStr = dt.toLocaleString("id-ID", {
+    const dateStr = dt.toLocaleString(getActiveLocale(), {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -2524,44 +2563,44 @@
     const bundleLines =
       Array.isArray(order.bundle_orders) && order.bundle_orders.length > 0
         ? [
-            "Item Bundle  :",
+            tr("txtReceiptBundleLabel"),
             ...order.bundle_orders.map((ch) => `  - ${ch.item_name} (#${ch.order_id})`),
           ]
         : [`Item         : ${order.item_name}`];
     return [
-      "=== ZWUSH STORE — BUKTI TRANSAKSI ===",
+      tr("txtReceiptHeader"),
       `Order ID     : ${order.order_id}`,
-      `Tanggal      : ${dateStr} WIB`,
-      "Status       : BERHASIL (GIFT TERKIRIM)",
+      tr("txtReceiptDateLabel", { date: isIdLang() ? `${dateStr} WIB` : dateStr }),
+      tr("txtReceiptStatusDone"),
       "--------------------------------------",
       ...bundleLines,
       `Gamertag     : ${order.gamertag}`,
       order.phone_number ? `WhatsApp     : ${order.phone_number}` : null,
       storeDiscount > 0
-        ? `Harga Hive   : ${formatIdrExact(officialTotal)}`
+        ? tr("txtReceiptHivePrice", { amount: formatIdrExact(officialTotal) })
         : basePrice > 0
-        ? `Harga Item   : ${formatIdrExact(basePrice)}`
+        ? tr("txtReceiptItemPrice", { amount: formatIdrExact(basePrice) })
         : null,
       storeDiscount > 0
-        ? `Diskon Toko  : - ${formatIdrExact(storeDiscount)} (-${storeDiscountPct}%)`
+        ? tr("txtReceiptStoreDisc", { amount: formatIdrExact(storeDiscount), pct: storeDiscountPct })
         : null,
       order.voucher_code
-        ? `Voucher (${order.voucher_code}): ${voucherDiscount > 0 ? `- ${formatIdrExact(voucherDiscount)}` : "Terpasang"}`
+        ? `Voucher (${order.voucher_code}): ${voucherDiscount > 0 ? `- ${formatIdrExact(voucherDiscount)}` : tr("voucherAppliedFallback")}`
         : null,
       creditApplied > 0
-        ? `Kredit Order : - ${formatIdrExact(creditApplied)}`
+        ? tr("txtReceiptCredit", { amount: formatIdrExact(creditApplied) })
         : null,
       uniqueCode > 0
-        ? `Kode Unik    : + ${formatIdrExact(uniqueCode)}`
+        ? tr("txtReceiptUnique", { amount: formatIdrExact(uniqueCode) })
         : null,
       "--------------------------------------",
-      `Total Bayar  : ${formatIdrExact(totalPaid)} (QRIS)`,
+      tr("txtReceiptTotal", { amount: formatIdrExact(totalPaid) }),
       totalSaved > 0
-        ? `${isId ? "Total Hemat" : "Total Saved"}  : ${formatIdrExact(totalSaved)} (${totalSavedPct}%)`
+        ? tr("txtReceiptSaved", { amount: formatIdrExact(totalSaved), pct: totalSavedPct })
         : null,
       "--------------------------------------",
-      "Dikirim otomatis via in-game Gift The Hive.",
-      "Simpan Order ID ini untuk cek riwayat.",
+      tr("txtReceiptFooter1"),
+      tr("txtReceiptFooter2"),
     ]
       .filter(Boolean)
       .join("\n");
@@ -2626,7 +2665,6 @@
   async function loadLiveOrderQrImage(orderObj) {
     const imgTag = document.getElementById("qrisImgTag");
     const loadingEl = document.getElementById("qrisImgLoading");
-    const isId = isIdLang();
     if (!imgTag) return;
 
     clearQrBlobUrl();
@@ -2640,7 +2678,7 @@
 
     if (!orderObj.access_token || !orderObj.order_id) {
       if (loadingEl) {
-        loadingEl.textContent = isId ? "QRIS tidak tersedia" : "QRIS unavailable";
+        loadingEl.textContent = tr("qrisUnavailableText");
         loadingEl.classList.remove("hidden");
       }
       imgTag.classList.add("hidden");
@@ -2648,7 +2686,7 @@
     }
 
     if (loadingEl) {
-      loadingEl.textContent = isId ? "Memuat QRIS..." : "Loading QRIS...";
+      loadingEl.textContent = tr("qrisLoadingText");
       loadingEl.classList.remove("hidden");
     }
     imgTag.classList.add("hidden");
@@ -2669,7 +2707,7 @@
     } catch {}
 
     if (loadingEl) {
-      loadingEl.textContent = isId ? "Gagal memuat QRIS" : "Failed to load QRIS";
+      loadingEl.textContent = tr("qrisLoadFailedText");
       loadingEl.classList.remove("hidden");
     }
   }
@@ -2916,7 +2954,7 @@
       if (cancelBtn) cancelBtn.classList.add("hidden");
       if (supportHintWrap) supportHintWrap.classList.remove("hidden");
       if (supportHintText) {
-        supportHintText.textContent = isId ? "Butuh bantuan pesanan?" : "Need help with your order?";
+        supportHintText.textContent = tr("qrisSupportOrderHelp");
       }
       if (failedCard) failedCard.classList.add("hidden");
       if (expiredCard) expiredCard.classList.add("hidden");
@@ -2950,16 +2988,10 @@
 
       if (paidBadgeEl) {
         paidBadgeEl.textContent = isBundlePartialFailed
-          ? isId
-            ? "SEBAGIAN ITEM GAGAL"
-            : "ACTION NEEDED"
+          ? tr("paidBadgeActionNeeded")
           : isPriorityQueue
-          ? isId
-            ? "PEMBAYARAN DITERIMA"
-            : "PAYMENT RECEIVED"
-          : isId
-          ? "PEMBAYARAN TERKONFIRMASI"
-          : "PAYMENT CONFIRMED";
+          ? tr("paidBadgeReceived")
+          : tr("paidBadgeConfirmed");
         paidBadgeEl.className = isBundlePartialFailed
           ? "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 font-mono text-[10px] font-bold text-amber-300 tracking-wide"
           : "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 font-mono text-[10px] font-bold text-emerald-300 tracking-wide";
@@ -2979,16 +3011,10 @@
       }
       if (paidStep2LabelEl) {
         paidStep2LabelEl.textContent = isBundlePartialFailed
-          ? isId
-            ? "Perlu Aksi"
-            : "Attention"
+          ? tr("paidStep2Attention")
           : isPriorityQueue
-          ? isId
-            ? "Diproses"
-            : "Processing"
-          : isId
-          ? "Dikirim"
-          : "Delivering";
+          ? tr("paidStep2Processing")
+          : tr("paidStep2Delivering");
       }
       if (paidProgressBarEl) {
         if (paidProgressBarEl.parentElement) {
@@ -3000,48 +3026,28 @@
 
       if (paidTitleEl) {
         paidTitleEl.textContent = isBundlePartialFailed
-          ? isId
-            ? "Sebagian Item Perlu Perhatian"
-            : "Some Bundle Items Need Attention"
+          ? tr("paidTitlePartial")
           : isPriorityQueue
-          ? isId
-            ? "Pesanan Dalam Antrean Prioritas"
-            : "Order in Priority Queue"
+          ? tr("paidTitleQueuePriority")
           : bundleOrders
-          ? isId
-            ? `Mengirim ${bundleOrders.length} Item Pengganti...`
-            : `Delivering ${bundleOrders.length} Replacement Items...`
+          ? tr("paidTitleBundleDelivering", { count: bundleOrders.length })
           : isQueued
-          ? isId
-            ? "Pembayaran Diterima — Masuk Antrean"
-            : "Payment Received — Queued for Delivery"
-          : isId
-          ? "Sedang Mengirim In-Game Gift..."
-          : "Delivering In-Game Gift...";
+          ? tr("paidTitleQueued")
+          : tr("paidTitleDelivering");
       }
 
       const safeGt = escapeHtml(currentOrderData.gamertag || "-");
       if (paidSubEl) {
         if (isBundlePartialFailed) {
-          paidSubEl.innerHTML = isId
-            ? `Item yang bertanda <strong>Terkirim</strong> sudah masuk ke akun <strong class="font-mono text-white">${safeGt}</strong>. Klik <strong>Atur Item</strong> pada item yang gagal di bawah ini.`
-            : `Items marked <strong>Delivered</strong> have been sent to <strong class="font-mono text-white">${safeGt}</strong>. Click <strong>Resolve Item</strong> on any failed item below.`;
+          paidSubEl.innerHTML = tr("paidSubPartialHtml", { gt: safeGt });
         } else if (isPriorityQueue) {
-          paidSubEl.innerHTML = isId
-            ? `Pembayaran kamu <strong>100% aman</strong> &amp; sudah terkonfirmasi. Sistem pengiriman sedang padat — item untuk <strong class="font-mono text-white">${safeGt}</strong> akan dikirim otomatis <strong>maksimal 1×24 jam</strong> (biasanya jauh lebih cepat).`
-            : `Your payment is <strong>100% safe</strong> &amp; confirmed. Our delivery queue is busy — your item for <strong class="font-mono text-white">${safeGt}</strong> will be delivered automatically within <strong>24 hours max</strong> (usually much sooner).`;
+          paidSubEl.innerHTML = tr("paidSubPriorityHtml", { gt: safeGt });
         } else if (bundleOrders) {
-          paidSubEl.innerHTML = isId
-            ? `Semua item pengganti untuk <strong class="font-mono text-white">${safeGt}</strong> sedang dikirim satu per satu secara otomatis.`
-            : `All replacement items for <strong class="font-mono text-white">${safeGt}</strong> are being delivered automatically.`;
+          paidSubEl.innerHTML = tr("paidSubBundleHtml", { gt: safeGt });
         } else if (isQueued) {
-          paidSubEl.innerHTML = isId
-            ? `Pesanan untuk <strong class="font-mono text-white">${safeGt}</strong> sedang disiapkan untuk pengiriman otomatis ke server The Hive.`
-            : `Your order for <strong class="font-mono text-white">${safeGt}</strong> is queued for automatic delivery on The Hive.`;
+          paidSubEl.innerHTML = tr("paidSubQueuedHtml", { gt: safeGt });
         } else {
-          paidSubEl.innerHTML = isId
-            ? `Bot sedang mengirimkan item ke akun <strong class="font-mono text-white">${safeGt}</strong> di server The Hive. Estimasi proses ±30–45 detik.`
-            : `Our bot is sending your item to <strong class="font-mono text-white">${safeGt}</strong> on The Hive. Usually takes ±30–45 seconds.`;
+          paidSubEl.innerHTML = tr("paidSubDeliveringHtml", { gt: safeGt });
         }
       }
 
@@ -3049,16 +3055,10 @@
 
       if (paidFooterEl) {
         paidFooterEl.textContent = isBundlePartialFailed
-          ? isId
-            ? "Item yang sudah berhasil terkirim tidak akan dikirim ulang."
-            : "Items that succeeded will not be re-sent."
+          ? tr("paidFooterPartial")
           : isPriorityQueue
-          ? isId
-            ? "Kamu boleh menutup halaman ini dan mengecek progresnya kapan saja di menu Riwayat Akun."
-            : "You can close this page and check progress anytime in Account History."
-          : isId
-          ? "Kamu bisa menunggu di halaman ini atau cek nanti di menu Riwayat Akun."
-          : "You can wait on this screen or check back anytime in Account History.";
+          ? tr("paidFooterPriority")
+          : tr("paidFooterDefault");
       }
       return;
     }
@@ -3157,20 +3157,16 @@
         }
         if (failedStep2LabelEl) {
           failedStep2LabelEl.className = "font-bold text-amber-300";
-          failedStep2LabelEl.textContent = isId ? "Tertunda" : "Delayed";
+          failedStep2LabelEl.textContent = tr("failedStep2Delayed");
         }
         if (failedTitleEl) {
           failedTitleEl.className = "text-sm font-extrabold text-amber-300 flex items-center gap-1.5";
-          failedTitleEl.innerHTML = isId
-            ? "<span>⚠</span><span>Kendala Koneksi ke Server The Hive</span>"
-            : "<span>⚠</span><span>The Hive Server Connection Issue</span>";
+          failedTitleEl.innerHTML = tr("failedTitleSysErrHtml");
         }
         if (reasonEl) reasonEl.classList.add("hidden");
         if (friendlyDescEl) {
           friendlyDescEl.classList.remove("hidden");
-          friendlyDescEl.innerHTML = isId
-            ? "Pembayaran kamu <strong>100% aman</strong>. Terjadi gangguan sementara saat menghubungkan ke server The Hive. Tim kami sudah menerima laporan otomatis dan akan memproses ulang pesananmu (<strong>maksimal 1×24 jam</strong>), atau hubungi Admin via WhatsApp untuk bantuan cepat / refund."
-            : "Your payment is <strong>100% safe</strong>. A temporary connection issue occurred with The Hive server. Our team will automatically reprocess your order within <strong>24 hours max</strong>, or contact WhatsApp Admin for immediate support / refund.";
+          friendlyDescEl.innerHTML = tr("failedDescSysErrHtml");
         }
         if (ownedTabsEl) ownedTabsEl.classList.add("hidden");
         if (retryPanelEl) retryPanelEl.classList.add("hidden");
@@ -3182,7 +3178,7 @@
           );
         }
         if (waBtnText) {
-          waBtnText.textContent = isId ? "Hubungi Admin via WhatsApp →" : "Contact Admin via WhatsApp →";
+          waBtnText.textContent = tr("qrisFailedContactAdminBtn");
         }
         return;
       }
@@ -3198,15 +3194,13 @@
       }
       if (failedStep2LabelEl) {
         failedStep2LabelEl.className = "font-bold text-red-300";
-        failedStep2LabelEl.textContent = isId ? "Gagal" : "Failed";
+        failedStep2LabelEl.textContent = tr("failedStep2Failed");
       }
 
       if (failureKind === "PLAYER_NOT_FOUND") {
         if (failedTitleEl) {
           failedTitleEl.className = "text-sm font-extrabold text-red-300 flex items-center gap-1.5";
-          failedTitleEl.innerHTML = isId
-            ? "<span>⚠</span><span>Pembayaran Diterima, Gamertag Tidak Ditemukan</span>"
-            : "<span>⚠</span><span>Payment Received, Gamertag Not Found</span>";
+          failedTitleEl.innerHTML = tr("failedTitleNotFoundHtml");
         }
         if (reasonEl) {
           reasonEl.classList.remove("hidden");
@@ -3222,22 +3216,18 @@
         if (retriesRemaining > 0) {
           if (friendlyDescEl) {
             friendlyDescEl.classList.remove("hidden");
-            friendlyDescEl.innerHTML = isId
-              ? `Pembayaran kamu <strong>100% aman</strong>. Akun <strong class="font-mono text-white">${safeGt}</strong> tidak ditemukan di The Hive. Silakan perbaiki Gamertag di bawah untuk kirim ulang otomatis (maks. <strong>${maxRetries}×</strong>), atau ajukan refund via WhatsApp.`
-              : `Your payment is <strong>100% safe</strong>. Account <strong class="font-mono text-white">${safeGt}</strong> was not found on The Hive. Correct your Gamertag below to resend automatically (up to <strong>${maxRetries}×</strong>), or request a refund via WhatsApp.`;
+            friendlyDescEl.innerHTML = tr("failedDescNotFoundRetryHtml", { gt: safeGt, max: maxRetries });
           }
           if (retryPanelEl) retryPanelEl.classList.remove("hidden");
           if (retryBadgeEl) {
-            retryBadgeEl.textContent = isId ? `Sisa ${retriesRemaining}/${maxRetries}` : `${retriesRemaining}/${maxRetries} left`;
+            retryBadgeEl.textContent = tr("retryBadgeLeft", { rem: retriesRemaining, max: maxRetries });
           }
           if (retrySecWaEl) retrySecWaEl.classList.toggle("hidden", canBuyerCancelPaid);
           if (waBtn) waBtn.classList.add("hidden");
         } else {
           if (friendlyDescEl) {
             friendlyDescEl.classList.remove("hidden");
-            friendlyDescEl.innerHTML = isId
-              ? `Batas ubah Gamertag (<strong>${maxRetries}×</strong>) sudah tercapai. Pembayaran kamu tetap aman — silakan ajukan refund di bawah.`
-              : `Gamertag retry limit (<strong>${maxRetries}×</strong>) has been reached. Your payment is safe — please request a refund below.`;
+            friendlyDescEl.innerHTML = tr("failedDescNotFoundExhaustedHtml", { max: maxRetries });
           }
           if (retryPanelEl) retryPanelEl.classList.add("hidden");
           if (retrySecWaEl) retrySecWaEl.classList.add("hidden");
@@ -3248,7 +3238,7 @@
           } else {
             if (waBtn) waBtn.classList.remove("hidden");
             if (waBtnText) {
-              waBtnText.textContent = isId ? "Ajukan Refund via WhatsApp →" : "Request Refund via WhatsApp →";
+              waBtnText.textContent = tr("qrisFailedRequestRefundBtn");
             }
           }
         }
@@ -3258,9 +3248,7 @@
       // ALREADY_OWNED -> 3 options: Ganti Gamertag | Ganti Item | Refund
       if (failedTitleEl) {
         failedTitleEl.className = "text-sm font-extrabold text-red-300 flex items-center gap-1.5";
-        failedTitleEl.innerHTML = isId
-          ? "<span>⚠</span><span>Pembayaran Diterima, Item Sudah Dimiliki</span>"
-          : "<span>⚠</span><span>Payment Received, Item Already Owned</span>";
+        failedTitleEl.innerHTML = tr("failedTitleOwnedHtml");
       }
       if (reasonEl) {
         reasonEl.classList.remove("hidden");
@@ -3268,9 +3256,7 @@
       }
       if (friendlyDescEl) {
         friendlyDescEl.classList.remove("hidden");
-        friendlyDescEl.innerHTML = isId
-          ? `Akun <strong class="font-mono text-white">${safeGt}</strong> sudah memiliki <strong class="text-sky-300">${safeItem}</strong>. Pembayaran kamu <strong>100% aman</strong> — pilih solusi di bawah ini:`
-          : `Account <strong class="font-mono text-white">${safeGt}</strong> already owns <strong class="text-sky-300">${safeItem}</strong>. Your payment is <strong>100% safe</strong> — choose an option below:`;
+        friendlyDescEl.innerHTML = tr("failedDescOwnedHtml", { gt: safeGt, item: safeItem });
       }
       if (ownedTabsEl) ownedTabsEl.classList.remove("hidden");
 
@@ -3282,7 +3268,7 @@
       if (waBtn) waBtn.href = refundUrl;
       if (retrySecWaEl) retrySecWaEl.href = refundUrl;
       if (retryBadgeEl) {
-        retryBadgeEl.textContent = isId ? `Sisa ${retriesRemaining}/${maxRetries}` : `${retriesRemaining}/${maxRetries} left`;
+        retryBadgeEl.textContent = tr("retryBadgeLeft", { rem: retriesRemaining, max: maxRetries });
       }
 
       if (retriesRemaining <= 0 && alreadyOwnedActiveTab === "gamertag") {
@@ -3306,7 +3292,7 @@
       if (cancelBtn) cancelBtn.classList.add("hidden");
       if (supportHintWrap) supportHintWrap.classList.remove("hidden");
       if (supportHintText) {
-        supportHintText.textContent = isId ? "Mengalami kendala?" : "Need assistance?";
+        supportHintText.textContent = tr("qrisSupportGeneralHelp");
       }
       if (paidCard) paidCard.classList.add("hidden");
       if (failedCard) failedCard.classList.add("hidden");
@@ -3341,57 +3327,35 @@
         if (isRefunded) {
           expBadge.className =
             "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 font-mono text-[10px] font-bold text-emerald-300 tracking-wide";
-          expBadge.textContent = isId ? "SUDAH DI-REFUND ✓" : "REFUNDED ✓";
+          expBadge.textContent = tr("badgeRefunded");
         } else {
           expBadge.className =
             "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-500/35 font-mono text-[10px] font-bold text-red-300 tracking-wide";
           expBadge.textContent = currentOrderData.refund_requested_at
-            ? isId
-              ? "DIBATALKAN • MENUNGGU REFUND"
-              : "CANCELLED • REFUND REQUESTED"
-            : isId
-            ? "DIBATALKAN • SUDAH DIBAYAR"
-            : "CANCELLED • PAID";
+            ? tr("badgeCancelRefundRequested")
+            : tr("badgeCancelPaid");
         }
       }
       if (expTitle) {
         expTitle.textContent = isRefunded
-          ? isId
-            ? "Dana Berhasil Di-refund"
-            : "Order Refunded"
+          ? tr("titleRefunded")
           : status === "EXCHANGED"
-          ? isId
-            ? "Pesanan Telah Ditukar"
-            : "Order Exchanged"
+          ? tr("titleExchanged")
           : status === "CANCELLED"
-          ? isId
-            ? "Pesanan Dibatalkan"
-            : "Order Cancelled"
-          : isId
-          ? "Pesanan Kadaluarsa"
-          : "Order Expired";
+          ? tr("titleCancelled")
+          : tr("titleExpired");
       }
       if (expDesc) {
         expDesc.textContent = isRefunded
-          ? isId
-            ? "Dana untuk pesanan ini telah dikembalikan oleh Admin Zwush Store."
-            : "Your payment for this order has been refunded by Zwush Store Admin."
+          ? tr("descRefunded")
           : showPaidCancelDetails
-          ? isId
-            ? "Pembayaran kamu aman & tercatat. Silakan hubungi Admin WhatsApp di bawah untuk proses refund dana."
-            : "Your payment is recorded safely. Contact WhatsApp Admin below to process your refund."
+          ? tr("descPaidCancelled")
           : currentOrderData.failure_reason ||
             (status === "EXCHANGED"
-              ? isId
-                ? "Kredit pesanan ini telah dialihkan ke pesanan pengganti."
-                : "This order credit has been transferred to your replacement order."
+              ? tr("descExchanged")
               : status === "CANCELLED"
-              ? isId
-                ? "Pesanan ini telah dibatalkan atau tidak lagi aktif."
-                : "This order has been cancelled or is no longer active."
-              : isId
-              ? "Batas waktu pembayaran QRIS telah habis."
-              : "QRIS payment window has expired.");
+              ? tr("descCancelled")
+              : tr("descExpired"));
       }
 
       if (cancelDetailBox && cancelRefundWaBtn) {
@@ -3402,16 +3366,10 @@
           const byRaw = String(currentOrderData.cancelled_by || "").toUpperCase();
           const byLabel =
             byRaw === "ADMIN"
-              ? isId
-                ? "Admin Zwush Store"
-                : "Zwush Store Admin"
+              ? tr("actorAdmin")
               : byRaw === "BUYER"
-              ? isId
-                ? "Pembeli"
-                : "Buyer"
-              : isId
-              ? "Sistem / Admin"
-              : "System / Admin";
+              ? tr("actorBuyer")
+              : tr("actorSystem");
           const reasonLabel = currentOrderData.cancel_reason || currentOrderData.failure_reason || "-";
           const dateFmtOpts = {
             day: "2-digit",
@@ -3421,10 +3379,10 @@
             minute: "2-digit",
           };
           const cancelledDateStr = currentOrderData.cancelled_at
-            ? new Date(currentOrderData.cancelled_at).toLocaleString(isId ? "id-ID" : "en-US", dateFmtOpts)
+            ? new Date(currentOrderData.cancelled_at).toLocaleString(getActiveLocale(), dateFmtOpts)
             : "-";
           const refundedDateStr = currentOrderData.refunded_at
-            ? new Date(currentOrderData.refunded_at).toLocaleString(isId ? "id-ID" : "en-US", dateFmtOpts)
+            ? new Date(currentOrderData.refunded_at).toLocaleString(getActiveLocale(), dateFmtOpts)
             : "-";
           const displayPaidNominal =
             Number(currentOrderData.amount) > 0
@@ -3441,7 +3399,7 @@
           if (cItemEl) cItemEl.textContent = currentOrderData.item_name || "-";
           if (cGtEl) cGtEl.textContent = currentOrderData.gamertag || "-";
           if (cAmtEl) cAmtEl.textContent = formatIdrExact(displayPaidNominal);
-          if (paidPillEl) paidPillEl.textContent = isRefunded ? "REFUNDED ✓" : "LUNAS ✓";
+          if (paidPillEl) paidPillEl.textContent = isRefunded ? tr("statusRefundedPill") : tr("statusPaidPill");
           if (cByEl) cByEl.textContent = byLabel;
           if (cReasonEl) cReasonEl.textContent = reasonLabel;
           if (cAtEl) cAtEl.textContent = cancelledDateStr;
@@ -3455,15 +3413,13 @@
             const showLogged = !isRefunded && Boolean(currentOrderData.refund_requested_at);
             refundLoggedNoticeEl.classList.toggle("hidden", !showLogged);
             if (showLogged) {
-              refundLoggedNoticeEl.textContent = isId
-                ? "✓ Permintaan refund sudah tercatat di Admin. Klik tombol di bawah jika belum chat WhatsApp."
-                : "✓ Refund request logged with Admin. Tap below if you haven't messaged WhatsApp yet.";
+              refundLoggedNoticeEl.textContent = tr("refundLoggedNotice");
             }
           }
 
           if (!isRefunded) {
             if (cWaTextEl) {
-              cWaTextEl.textContent = isId ? "Ajukan Refund via WhatsApp →" : "Request Refund via WhatsApp →";
+              cWaTextEl.textContent = tr("qrisFailedRequestRefundBtn");
             }
             const waRefundMsg = isId
               ? `Halo Admin Zwush Store, saya ingin mengajukan *REFUND* untuk pesanan yang dibatalkan:\nOrder ID: ${currentOrderData.order_id}\nItem: ${currentOrderData.item_name || "-"}\nGamertag: ${currentOrderData.gamertag || "-"}\nTotal QRIS: ${formatIdrExact(displayPaidNominal)}\nDibatalkan oleh: ${byLabel}\nAlasan: ${reasonLabel}`
@@ -3483,7 +3439,7 @@
 
       if (statusDot) statusDot.className = "w-2 h-2 rounded-full bg-slate-400 shrink-0";
       if (statusText) {
-        statusText.textContent = isId ? `Status pesanan: ${status}` : `Order status: ${status}`;
+        statusText.textContent = tr("orderStatusLine", { status });
       }
       return;
     }
@@ -3498,16 +3454,14 @@
     if (cancelBtn) cancelBtn.classList.remove("hidden");
     if (supportHintWrap) supportHintWrap.classList.remove("hidden");
     if (supportHintText) {
-      supportHintText.textContent = isId ? "Mengalami kendala pembayaran?" : "Having trouble with payment?";
+      supportHintText.textContent = tr("qrisSupportPaymentTrouble");
     }
     if (paidCard) paidCard.classList.add("hidden");
     if (failedCard) failedCard.classList.add("hidden");
     if (expiredCard) expiredCard.classList.add("hidden");
     if (statusDot) statusDot.className = "w-2 h-2 rounded-full bg-sky-400 animate-ping shrink-0";
     if (statusText) {
-      statusText.textContent = isId
-        ? "Menunggu Pembayaran QRIS... (Terdeteksi otomatis)"
-        : `Waiting for ${activeRegion.qrNetwork.split(" (")[0]} Payment... (Auto-detected)`;
+      statusText.textContent = tr("qrisWaitingText", { network: activeRegion.qrNetwork.split(" (")[0] });
     }
   }
 
@@ -3530,7 +3484,6 @@
       listEl.innerHTML = "";
       return;
     }
-    const isId = isIdLang();
     listEl.classList.remove("hidden");
     listEl.innerHTML = bundleOrders
       .map((child) => {
@@ -3538,16 +3491,10 @@
         const isDone = st === "SUCCESS" || st === "DELIVERED";
         const isFailed = st === "FAILED";
         const badgeText = isDone
-          ? isId
-            ? "Terkirim ✓"
-            : "Delivered ✓"
+          ? tr("bundleDeliveredBadge")
           : isFailed
-          ? isId
-            ? "Gagal ✕"
-            : "Failed ✕"
-          : isId
-          ? "Mengirim..."
-          : "Sending...";
+          ? tr("bundleFailedBadge")
+          : tr("bundleSendingBadge");
         const badgeCls = isDone
           ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
           : isFailed
@@ -3563,7 +3510,7 @@
               <span class="px-2 py-0.5 rounded-lg border font-mono text-[10px] font-bold ${badgeCls}">${badgeText}</span>
               ${
                 isFailed && allowActions
-                  ? `<button type="button" onclick="openBundleChildRecovery('${escapeHtml(child.order_id)}')" class="px-2 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[10px] transition-colors">${isId ? "Atur Item →" : "Resolve →"}</button>`
+                  ? `<button type="button" onclick="openBundleChildRecovery('${escapeHtml(child.order_id)}')" class="px-2 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[10px] transition-colors">${tr("bundleResolveBtn")}</button>`
                   : ""
               }
             </div>
@@ -3642,7 +3589,6 @@
       return;
     }
     if (!currentOrderData.access_token) return;
-    const isId = isIdLang();
     const headers = { "X-Order-Token": currentOrderData.access_token || "" };
     const manualBtn = document.getElementById("manualCheckBtn");
 
@@ -3652,7 +3598,7 @@
       showQrisFeedback("", "sky");
       if (manualBtn) {
         manualBtn.disabled = true;
-        manualBtn.textContent = isId ? "Mengecek..." : "Checking...";
+        manualBtn.textContent = tr("checkingBtn");
       }
     }
 
@@ -3676,8 +3622,8 @@
         const wasExpired = Number.isFinite(expiresAtMs) && expiresAtMs > 0 && Date.now() >= expiresAtMs;
         applyLiveOrderStatus(wasExpired ? "EXPIRED" : "CANCELLED", {
           failureReason: wasExpired
-            ? (isId ? "Waktu pembayaran QRIS telah habis." : "QRIS payment window has expired.")
-            : (isId ? "Pesanan tidak ditemukan atau sudah dibatalkan." : "Order not found or already cancelled."),
+            ? tr("descExpired")
+            : tr("descNotFoundOrCancelled"),
         });
         return;
       }
@@ -3686,12 +3632,7 @@
         const errData = await res.json().catch(() => ({}));
         const sec = errData.remainingSeconds || 15;
         if (triggerManualVerify) {
-          showQrisFeedback(
-            isId
-              ? `Mohon tunggu ${sec} detik sebelum mengecek status pembayaran lagi.`
-              : `Please wait ${sec}s before checking payment status again.`,
-            "amber"
-          );
+          showQrisFeedback(tr("checkRateLimitMsg", { sec }), "amber");
         }
         // Always still sync passive status in case webhook already updated DB
         const passiveRes = await fetch(`/api/orders/${encodeURIComponent(currentOrderData.order_id)}/status`, { headers });
@@ -3715,10 +3656,8 @@
             data.code === "GOBIZ_ERROR" ||
             /(gobiz|mutasi|macrodroid|gopay|merchant|timeout|fetch)/i.test(rawMsg);
           const safeMsg = leaksInternal
-            ? isId
-              ? "Sistem verifikasi pembayaran sedang sibuk. Pembayaran kamu tetap dipantau otomatis, coba klik Cek Status lagi sebentar lagi."
-              : "Payment verification is temporarily busy. Your payment is still monitored automatically — please tap Check Status again shortly."
-            : rawMsg || (isId ? "Gagal mengecek status pembayaran." : "Failed to check payment status.");
+            ? tr("checkSystemBusyMsg")
+            : rawMsg || tr("checkStatusFailedMsg");
           showQrisFeedback(safeMsg, "red");
         }
         return;
@@ -3734,24 +3673,16 @@
       applyLiveOrderStatus(derivedStatus, mergedPayload);
 
       if (triggerManualVerify && derivedStatus === "PENDING_PAYMENT" && data.verified === false) {
-        showQrisFeedback(
-          isId
-            ? "Pembayaran belum terdeteksi. Jika baru saja transfer, tunggu 15–30 detik lalu klik Cek Status lagi dan pastikan nominal transfer pas sampai 3 digit terakhir."
-            : "Payment not detected yet. If you just paid, please wait 15–30 seconds and tap Check Status again — make sure the amount matches down to the last 3 digits.",
-          "amber"
-        );
+        showQrisFeedback(tr("checkNotDetectedMsg"), "amber");
       }
     } catch {
       if (triggerManualVerify) {
-        showQrisFeedback(
-          isId ? "Koneksi bermasalah saat mengecek status pesanan." : "Network error while checking order status.",
-          "red"
-        );
+        showQrisFeedback(tr("checkNetworkErrMsg"), "red");
       }
     } finally {
       if (triggerManualVerify && manualBtn) {
         manualBtn.disabled = false;
-        manualBtn.textContent = isId ? "Cek Status" : "Check Status";
+        manualBtn.textContent = tr("manualCheckBtn");
       }
     }
   }
@@ -3791,7 +3722,7 @@
 
     const isId = isIdLang();
     const dt = new Date(completedOrder.created_at);
-    const dateStr = dt.toLocaleString(isId ? "id-ID" : "en-US", {
+    const dateStr = dt.toLocaleString(getActiveLocale(), {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -3862,12 +3793,8 @@
     if (officialLabelEl) {
       officialLabelEl.textContent =
         storeDiscount > 0
-          ? isId
-            ? "Harga Asli The Hive"
-            : "Official Hive Price"
-          : isId
-          ? "Harga Item"
-          : "Item Price";
+          ? tr("summaryOfficialLabel")
+          : tr("summaryItemPriceLabel");
     }
     if (officialValueEl) {
       officialValueEl.textContent = formatIdrExact(
@@ -3883,9 +3810,7 @@
       if (storeDiscount > 0) {
         storeDiscRow.classList.remove("hidden");
         storeDiscRow.classList.add("flex");
-        storeDiscLabelEl.textContent = isId
-          ? `Diskon Zwush Store (-${storeDiscountPct}%)`
-          : `Zwush Store Discount (-${storeDiscountPct}%)`;
+        storeDiscLabelEl.textContent = tr("summaryStoreDiscountPct", { pct: storeDiscountPct });
         storeDiscValueEl.textContent = `- ${formatIdrExact(storeDiscount)}`;
       } else {
         storeDiscRow.classList.add("hidden");
@@ -3901,9 +3826,7 @@
         receiptVoucherCode.textContent =
           voucherDiscount > 0
             ? `- ${formatIdrExact(voucherDiscount)}`
-            : isId
-            ? "Terpasang"
-            : "Applied";
+            : tr("voucherAppliedFallback");
       } else {
         receiptVoucherRow.classList.add("hidden");
         receiptVoucherRow.classList.remove("flex");
@@ -3936,9 +3859,10 @@
     if (receiptSavingsNote) {
       if (totalSaved > 0) {
         receiptSavingsNote.classList.remove("hidden");
-        receiptSavingsNote.textContent = isId
-          ? `Total hemat ${formatIdrExact(totalSaved)} (${totalSavedPct}%)`
-          : `You save ${formatIdrExact(totalSaved)} (${totalSavedPct}%)`;
+        receiptSavingsNote.textContent = tr("receiptSavingsNote", {
+          amount: formatIdrExact(totalSaved),
+          pct: totalSavedPct,
+        });
       } else {
         receiptSavingsNote.classList.add("hidden");
       }
@@ -4053,15 +3977,12 @@
   }
 
   function validateCheckoutStep1Form() {
-    const isId = isIdLang();
     const errorBox = document.getElementById("modalFormError");
     if (errorBox) errorBox.classList.add("hidden");
 
     if (!activeRegion.qrisSupported) {
       if (errorBox) {
-        errorBox.textContent = isId
-          ? "Wilayah saat ini belum mendukung pembayaran QRIS otomatis."
-          : "Your selected region does not currently support automated QRIS payments.";
+        errorBox.textContent = tr("errRegionUnsupported");
         errorBox.classList.remove("hidden");
       }
       return null;
@@ -4069,9 +3990,7 @@
 
     if (liveMaintenance && liveMaintenance.active) {
       if (errorBox) {
-        errorBox.textContent = isId
-          ? "Toko sedang melakukan pembaruan katalog & harga otomatis. Silakan coba lagi sebentar."
-          : "Store is running scheduled catalog sync. Please try again in a moment.";
+        errorBox.textContent = tr("errMaintenanceActive");
         errorBox.classList.remove("hidden");
       }
       return null;
@@ -4087,9 +4006,7 @@
 
     if (!gamertag || gamertag.length < 3 || gamertag.length > 16) {
       if (errorBox) {
-        errorBox.textContent = isId
-          ? "Mohon masukkan Username / Gamertag Minecraft Bedrock (3–16 karakter)."
-          : "Please enter a valid Minecraft Bedrock Username / Gamertag (3–16 characters).";
+        errorBox.textContent = tr("gtInvalidErr");
         errorBox.classList.remove("hidden");
       }
       if (gtInput) gtInput.focus();
@@ -4103,7 +4020,6 @@
     const valid = validateCheckoutStep1Form();
     if (!valid || !currentModalItem) return;
 
-    const isId = isIdLang();
     const p = getActiveCheckoutPricing();
     const cur = p?.currency || currentModalItem.currency || activeRegion.currency || "IDR";
     const finalTotalDisplay = Number(p?.finalPriceDisplay ?? currentModalItem.price) || 0;
@@ -4118,7 +4034,7 @@
     if (totalEl) totalEl.textContent = formatServerMoney(finalTotalDisplay, cur);
     if (confirmBtn) {
       confirmBtn.disabled = false;
-      confirmBtn.textContent = isId ? "Sudah Benar, Buat QRIS →" : "Confirm & Generate QRIS →";
+      confirmBtn.textContent = tr("confirmCreateQrisBtn");
     }
 
     openAnimatedModal("gamertagConfirmModal");
@@ -4135,12 +4051,11 @@
   }
 
   async function confirmAndCreateQrisOrder() {
-    const isId = isIdLang();
     const confirmBtn = document.getElementById("confirmCreateQrisBtn");
-    const origText = isId ? "Sudah Benar, Buat QRIS →" : "Confirm & Generate QRIS →";
+    const origText = tr("confirmCreateQrisBtn");
     if (confirmBtn) {
       confirmBtn.disabled = true;
-      confirmBtn.textContent = isId ? "Membuat Tagihan QRIS..." : "Creating QRIS Invoice...";
+      confirmBtn.textContent = tr("creatingQrisBtn");
     }
     try {
       await createQrisOrder();
@@ -4154,7 +4069,6 @@
   }
 
   async function createQrisOrder() {
-    const isId = isIdLang();
     const valid = validateCheckoutStep1Form();
     if (!valid || !currentModalItem) return;
 
@@ -4171,7 +4085,7 @@
     const btn = document.getElementById("createQrisOrderBtn");
     const originalText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = isId ? "Membuat Tagihan QRIS..." : "Creating QRIS Invoice...";
+    btn.textContent = tr("creatingQrisBtn");
 
     try {
       const res = await fetch("/api/orders", {
@@ -4191,15 +4105,10 @@
       if (res.status === 503 && data.code === "MAINTENANCE_SYNC") {
         liveMaintenance = data.maintenance || { active: true, reason: data.message };
         renderMaintenanceBanner();
-        throw new Error(
-          data.message ||
-            (isId
-              ? "Toko sedang melakukan pembaruan katalog & harga otomatis. Silakan coba lagi sebentar."
-              : "Store is running scheduled catalog sync. Please try again in a moment.")
-        );
+        throw new Error(data.message || tr("errMaintenanceActive"));
       }
       if (!res.ok || !data.success) {
-        throw new Error(data.message || (isId ? "Gagal membuat tagihan QRIS." : "Failed to create QRIS order."));
+        throw new Error(data.message || tr("errCreateQrisFailed"));
       }
 
       const ord = data.order || data;
@@ -4241,9 +4150,9 @@
       btn.textContent = originalText;
       errorBox.textContent =
         (err && err.name === "AbortError"
-          ? (isId ? "Koneksi ke server timeout. Silakan coba lagi." : "Server request timed out. Please try again.")
+          ? tr("errTimeout")
           : err && err.message) ||
-        (isId ? "Tidak dapat terhubung ke server pembayaran." : "Unable to reach payment server.");
+        tr("errNetworkPayment");
       errorBox.classList.remove("hidden");
     }
   }
@@ -4401,55 +4310,55 @@
   // =========================================================================
   // ORDER HISTORY & TRACKING MODAL
   // =========================================================================
-  function getHistoryStatusMeta(status, isId) {
+  function getHistoryStatusMeta(status) {
     switch (status) {
       case "SUCCESS":
       case "DELIVERED":
       case "PAID":
         return {
-          label: isId ? "BERHASIL" : "DELIVERED",
+          label: tr("statusDelivered"),
           cls: "bg-emerald-500/15 border-emerald-500/30 text-emerald-400",
         };
       case "QUEUED":
       case "PROCESSING":
       case "GIFTING":
         return {
-          label: isId ? "SEDANG DIKIRIM" : "DELIVERING",
+          label: tr("statusDelivering"),
           cls: "bg-sky-500/15 border-sky-500/30 text-sky-300",
         };
       case "INSUFFICIENT_TOKENS":
         return {
-          label: isId ? "ANTREAN PRIORITAS" : "PRIORITY QUEUE",
+          label: tr("statusPriorityQueue"),
           cls: "bg-amber-500/15 border-amber-500/30 text-amber-300",
         };
       case "FAILED":
         return {
-          label: isId ? "GAGAL" : "FAILED",
+          label: tr("statusFailed"),
           cls: "bg-red-500/15 border-red-500/30 text-red-400",
         };
       case "EXCHANGED":
         return {
-          label: isId ? "DITUKAR" : "EXCHANGED",
+          label: tr("statusExchanged"),
           cls: "bg-violet-500/15 border-violet-500/30 text-violet-300",
         };
       case "EXPIRED":
         return {
-          label: isId ? "KADALUARSA" : "EXPIRED",
+          label: tr("statusExpired"),
           cls: "bg-slate-500/15 border-slate-500/30 text-slate-400",
         };
       case "REFUNDED":
         return {
-          label: isId ? "DI-REFUND" : "REFUNDED",
+          label: tr("statusRefunded"),
           cls: "bg-emerald-500/15 border-emerald-500/30 text-emerald-300",
         };
       case "CANCELLED":
         return {
-          label: isId ? "DIBATALKAN" : "CANCELLED",
+          label: tr("statusCancelled"),
           cls: "bg-slate-500/15 border-slate-500/30 text-slate-400",
         };
       default:
         return {
-          label: isId ? "MENUNGGU BAYAR" : "PENDING PAY",
+          label: tr("statusPendingPay"),
           cls: "bg-amber-500/15 border-amber-500/30 text-amber-300",
         };
     }
@@ -4458,7 +4367,7 @@
   function getPlatformChipLabel(platform) {
     const p = (platform || "web").toLowerCase();
     if (p === "whatsapp") return "WA";
-    if (p === "manual_excel") return "Arsip";
+    if (p === "manual_excel") return tr("platformArchive");
     return "Web";
   }
 
@@ -4475,7 +4384,7 @@
     if (!orders || orders.length === 0) {
       container.innerHTML = `
         <div class="p-4 rounded-xl bg-[#050D1E] border border-[#15284D] text-center text-xs text-slate-400 space-y-1">
-          <div>${isId ? "Belum ditemukan pesanan untuk" : "No orders found for"} <strong class="text-slate-200">${escapeHtml(queryLabel)}</strong>.</div>
+          <div>${tr("historyNoOrdersPrefix")} <strong class="text-slate-200">${escapeHtml(queryLabel)}</strong>.</div>
           ${infoNote ? `<div class="text-[11px] text-amber-300">${escapeHtml(infoNote)}</div>` : ""}
         </div>
       `;
@@ -4486,8 +4395,8 @@
       `
       <div class="space-y-1 px-1">
         <div class="flex items-center justify-between text-[11px] text-slate-400">
-          <span>${isId ? `Ditemukan ${orders.length} pesanan untuk` : `${orders.length} order(s) for`} <strong class="text-slate-200">${escapeHtml(queryLabel)}</strong></span>
-          <span id="historyCopyToast" class="hidden font-bold text-emerald-400">${isId ? "Struk disalin!" : "Receipt copied!"}</span>
+          <span>${tr("historyFoundOrders", { count: orders.length })} <strong class="text-slate-200">${escapeHtml(queryLabel)}</strong></span>
+          <span id="historyCopyToast" class="hidden font-bold text-emerald-400">${tr("historyCopyToast")}</span>
         </div>
         ${infoNote ? `<div class="text-[11px] text-amber-300">${escapeHtml(infoNote)}</div>` : ""}
       </div>
@@ -4495,10 +4404,10 @@
       orders
         .map((ord) => {
           const status = (ord.status || "PENDING_PAYMENT").toUpperCase();
-          const meta = getHistoryStatusMeta(status, isId);
+          const meta = getHistoryStatusMeta(status);
           const platformChip = getPlatformChipLabel(ord.platform);
           const dateLabel = ord.created_at
-            ? new Date(ord.created_at).toLocaleString(isId ? "id-ID" : "en-US", {
+            ? new Date(ord.created_at).toLocaleString(getActiveLocale(), {
                 day: "2-digit",
                 month: "short",
                 year: "numeric",
@@ -4517,14 +4426,14 @@
                   onclick="openHistoryOrderDetail('${escapeHtml(ord.order_id)}')"
                   class="px-2.5 py-1.5 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-white font-bold text-[11px]"
                 >
-                  ${isId ? "Lihat Struk" : "Receipt"}
+                  ${tr("historyReceiptBtn")}
                 </button>
                 <button
                   type="button"
                   onclick="copyHistoryOrderReceipt('${escapeHtml(ord.order_id)}')"
                   class="px-2.5 py-1.5 rounded-lg bg-[#14274E] hover:bg-[#1E3A6E] border border-[#254B8C] text-sky-300 font-bold text-[11px]"
                 >
-                  ${isId ? "Salin Struk" : "Copy"}
+                  ${tr("historyCopyBtn")}
                 </button>
               </div>
             `;
@@ -4536,10 +4445,10 @@
                   onclick="resumeFromHistory('${escapeHtml(ord.order_id)}')"
                   class="shrink-0 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-[11px]"
                 >
-                  ${isId ? "Pantau Status" : "Track Live"}
+                  ${tr("historyTrackBtn")}
                 </button>
               `
-              : `<span class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-300 font-semibold text-[10px]">${isId ? "Diproses Bot" : "Processing"}</span>`;
+              : `<span class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/25 text-sky-300 font-semibold text-[10px]">${tr("historyProcessingChip")}</span>`;
           } else if (status === "FAILED") {
             const failMsg = ord.failure_reason || "-";
             const waText = encodeURIComponent(
@@ -4552,7 +4461,7 @@
                   onclick="resumeFromHistory('${escapeHtml(ord.order_id)}')"
                   class="shrink-0 px-3 py-1.5 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[11px]"
                 >
-                  ${isId ? "Pulihkan" : "Resolve"}
+                  ${tr("historyResolveBtn")}
                 </button>
               `
               : `
@@ -4562,7 +4471,7 @@
                   rel="noopener noreferrer"
                   class="shrink-0 px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 font-bold text-[11px]"
                 >
-                  ${isId ? "Hubungi Admin" : "Contact Admin"}
+                  ${tr("historyContactAdminBtn")}
                 </a>
               `;
           } else if (status === "PENDING_PAYMENT" && hasToken) {
@@ -4572,7 +4481,7 @@
                 onclick="resumeFromHistory('${escapeHtml(ord.order_id)}')"
                 class="shrink-0 px-3 py-1.5 rounded-lg bg-[#16A34A] hover:bg-emerald-500 text-white font-bold text-[11px]"
               >
-                ${isId ? "Lanjut Bayar" : "Resume Pay"}
+                ${tr("historyResumePayBtn")}
               </button>
             `;
           } else if (status === "REFUNDED") {
@@ -4582,15 +4491,16 @@
                 onclick="openHistoryOrderDetail('${escapeHtml(ord.order_id)}')"
                 class="shrink-0 px-3 py-1.5 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-slate-200 font-bold text-[11px]"
               >
-                ${isId ? "Lihat Detail" : "Details"}
+                ${tr("historyDetailsBtn")}
               </button>
             `;
           } else if (status === "CANCELLED" && (ord.paid || ord.cancelled_by)) {
             const byRaw = String(ord.cancelled_by || "").toUpperCase();
-            const byLabel = byRaw === "ADMIN" ? (isId ? "Admin Zwush Store" : "Admin") : byRaw === "BUYER" ? (isId ? "Pembeli" : "Buyer") : (isId ? "Admin/Pembeli" : "Admin/Buyer");
+            const byLabel = byRaw === "ADMIN" ? tr("actorAdmin") : byRaw === "BUYER" ? tr("actorBuyer") : tr("actorUnknown");
+            const waByLabel = byRaw === "ADMIN" ? (isId ? "Admin Zwush Store" : "Admin") : byRaw === "BUYER" ? (isId ? "Pembeli" : "Buyer") : (isId ? "Admin/Pembeli" : "Admin/Buyer");
             const cReason = ord.cancel_reason || "-";
             const waText = encodeURIComponent(
-              `Halo Admin Zwush Store, saya ingin mengajukan *REFUND* untuk pesanan yang dibatalkan:\nOrder ID: ${ord.order_id}\nGamertag: ${ord.gamertag || "-"}\nItem: ${ord.item_name || "-"}\nDibatalkan oleh: ${byLabel}\nAlasan: ${cReason}`
+              `Halo Admin Zwush Store, saya ingin mengajukan *REFUND* untuk pesanan yang dibatalkan:\nOrder ID: ${ord.order_id}\nGamertag: ${ord.gamertag || "-"}\nItem: ${ord.item_name || "-"}\nDibatalkan oleh: ${waByLabel}\nAlasan: ${cReason}`
             );
             actionHtml = `
               <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
@@ -4599,7 +4509,7 @@
                   onclick="openHistoryOrderDetail('${escapeHtml(ord.order_id)}')"
                   class="px-2.5 py-1.5 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-slate-200 font-bold text-[11px]"
                 >
-                  ${isId ? "Lihat Detail" : "Details"}
+                  ${tr("historyDetailsBtn")}
                 </button>
                 <a
                   href="${whatsappSupportNumber ? `https://wa.me/${whatsappSupportNumber}?text=${waText}` : "#"}"
@@ -4608,7 +4518,7 @@
                   onclick="onHistoryRefundWaClick('${escapeHtml(ord.order_id)}')"
                   class="px-2.5 py-1.5 rounded-lg bg-[#16A34A] hover:bg-emerald-500 text-white font-bold text-[11px] text-center"
                 >
-                  ${isId ? "Refund WA" : "Refund WA"}
+                  ${tr("historyRefundWaBtn")}
                 </a>
               </div>
             `;
@@ -4619,7 +4529,7 @@
                 onclick="openHistoryOrderDetail('${escapeHtml(ord.order_id)}')"
                 class="shrink-0 px-3 py-1.5 rounded-lg bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-slate-200 font-bold text-[11px]"
               >
-                ${isId ? "Lihat Detail" : "Details"}
+                ${tr("historyDetailsBtn")}
               </button>
             `;
           }
@@ -4643,20 +4553,20 @@
                 <div class="text-[11px] text-slate-400">
                   <span class="font-mono text-sky-300">${escapeHtml(ord.gamertag || "-")}</span>${
                     prevGts.length > 0
-                      ? ` <span class="font-mono text-[10px] text-slate-500">(dari ${escapeHtml(prevGts.join(", "))})</span>`
+                      ? ` <span class="font-mono text-[10px] text-slate-500">${escapeHtml(tr("historyFromPrevGt", { gts: prevGts.join(", ") }))}</span>`
                       : ""
                   } • <span class="font-mono text-emerald-400">${formatIdrExact(displayAmountNum)}${
-                    isCreditOnly ? ` (${isId ? "Kredit" : "Credit"})` : ""
+                    isCreditOnly ? ` (${tr("historyCreditTag")})` : ""
                   }</span>
                 </div>
                 ${dateLabel ? `<div class="text-[10px] text-slate-500 font-mono">${escapeHtml(dateLabel)}</div>` : ""}
                 ${status === "FAILED" && ord.failure_reason ? `<div class="text-[10px] text-red-400 font-mono truncate">${escapeHtml(ord.failure_reason)}</div>` : ""}
                 ${
                   status === "REFUNDED"
-                    ? `<div class="text-[10px] text-emerald-300 truncate">${isId ? "Sudah di-refund" : "Refunded"}${
+                    ? `<div class="text-[10px] text-emerald-300 truncate">${tr("historyRefundedWord")}${
                         ord.refunded_at
                           ? ` • ${escapeHtml(
-                              new Date(ord.refunded_at).toLocaleString(isId ? "id-ID" : "en-US", {
+                              new Date(ord.refunded_at).toLocaleString(getActiveLocale(), {
                                 day: "2-digit",
                                 month: "short",
                                 hour: "2-digit",
@@ -4669,17 +4579,15 @@
                 }
                 ${
                   status === "CANCELLED" && (ord.cancelled_by || ord.cancel_reason || ord.refund_requested_at)
-                    ? `<div class="text-[10px] text-slate-300 truncate">${isId ? "Dibatalkan oleh" : "Cancelled by"} <strong>${escapeHtml(
+                    ? `<div class="text-[10px] text-slate-300 truncate">${tr("historyCancelledByPrefix")} <strong>${escapeHtml(
                         String(ord.cancelled_by || "").toUpperCase() === "ADMIN"
-                          ? "Admin"
+                          ? tr("actorAdmin")
                           : String(ord.cancelled_by || "").toUpperCase() === "BUYER"
-                          ? isId
-                            ? "Pembeli"
-                            : "Buyer"
+                          ? tr("actorBuyer")
                           : "-"
                       )}</strong>${ord.cancel_reason ? ` • ${escapeHtml(ord.cancel_reason)}` : ""}${
                         ord.refund_requested_at
-                          ? ` <span class="text-emerald-300">• ${isId ? "Refund tercatat" : "Refund logged"}</span>`
+                          ? ` <span class="text-emerald-300">• ${tr("historyRefundLoggedShort")}</span>`
                           : ""
                       }</div>`
                     : ""
@@ -4714,9 +4622,8 @@
         void lookupOrderHistory();
       } else {
         const container = document.getElementById("historyResultContainer");
-        const isId = isIdLang();
         if (container) {
-          container.innerHTML = `<div class="text-xs text-slate-400 text-center p-3">${isId ? "Ketik Gamertag, Order ID, atau No. WhatsApp lalu tekan Cari." : "Enter a Gamertag, Order ID, or WhatsApp number and tap Search."}</div>`;
+          container.innerHTML = `<div class="text-xs text-slate-400 text-center p-3">${tr("historyPromptSearch")}</div>`;
         }
       }
     }
@@ -4782,21 +4689,20 @@
 
   async function loadLocalDeviceHistory() {
     const container = document.getElementById("historyResultContainer");
-    const isId = isIdLang();
     let localOrders = [];
     try {
       localOrders = JSON.parse(localStorage.getItem(LOCAL_HISTORY_STORAGE_KEY) || "[]");
     } catch {}
     if (!Array.isArray(localOrders) || localOrders.length === 0) {
-      renderOrderHistoryCards([], isId ? "Perangkat Ini" : "This Device");
+      renderOrderHistoryCards([], tr("historyDeviceLabel"));
       return;
     }
     if (container) {
-      renderOrderHistoryCards(localOrders, isId ? "Perangkat Ini" : "This Device");
+      renderOrderHistoryCards(localOrders, tr("historyDeviceLabel"));
     }
     const refreshed = await refreshLocalOrdersLiveStatus(localOrders);
     if (historyViewMode === "local") {
-      renderOrderHistoryCards(refreshed, isId ? "Perangkat Ini" : "This Device");
+      renderOrderHistoryCards(refreshed, tr("historyDeviceLabel"));
     }
   }
 
@@ -4856,9 +4762,8 @@
     updateHistoryModeTabButtons();
     const rawQuery = document.getElementById("historyQueryInput").value.trim();
     const container = document.getElementById("historyResultContainer");
-    const isId = isIdLang();
     if (!rawQuery) {
-      container.innerHTML = `<div class="text-xs text-amber-400">${isId ? "Masukkan Gamertag, Order ID, atau Nomor WhatsApp terlebih dahulu." : "Please enter a Gamertag, Order ID, or WhatsApp number."}</div>`;
+      container.innerHTML = `<div class="text-xs text-amber-400">${tr("historyEmptyQueryErr")}</div>`;
       return;
     }
 
@@ -4866,7 +4771,7 @@
     const isOrderId = /^(zw|ord|hive|sim)-/i.test(rawQuery);
     const normalizedPhone = isPhone ? normalizeWhatsappNumber(rawQuery) : "";
 
-    container.innerHTML = `<div class="text-xs text-slate-400">${isId ? "Mengambil semua riwayat pesanan..." : "Fetching order history..."}</div>`;
+    container.innerHTML = `<div class="text-xs text-slate-400">${tr("historyFetching")}</div>`;
 
     let localOrders = [];
     try {
@@ -4937,9 +4842,7 @@
             });
           }
         } else if (res.status === 404) {
-          infoNote = isId
-            ? "Endpoint riwayat global belum aktif di server; menampilkan riwayat browser ini dulu."
-            : "Global history endpoint pending server deploy; showing browser history.";
+          infoNote = tr("historyGlobalPendingNote");
         }
       } catch {}
     }
@@ -4991,8 +4894,12 @@
     const isId = isIdLang();
     const item = legalContentMap[type] || legalContentMap.terms;
     if (!item) return;
-    document.getElementById("legalModalTitle").textContent = isId ? (item.titleId || item.title) : (item.titleEn || item.titleId || item.title);
-    document.getElementById("legalModalBody").innerHTML = isId ? (item.htmlId || item.html) : (item.htmlEn || item.htmlId || item.html);
+    document.getElementById("legalModalTitle").textContent =
+      (item.titles && item.titles[activeLang]) ||
+      (isId ? item.titleId || item.title : item.titleEn || item.titleId || item.title);
+    document.getElementById("legalModalBody").innerHTML =
+      (item.html && item.html[activeLang]) ||
+      (isId ? item.htmlId || item.html : item.htmlEn || item.htmlId || item.html);
     openAnimatedModal("legalModal");
   }
 
@@ -5013,7 +4920,6 @@
     const buyerCancelSection = document.getElementById("buyerPaidCancelSection");
     const openBuyerCancelBtn = document.getElementById("openBuyerCancelFormBtn");
     const buyerCancelForm = document.getElementById("buyerPaidCancelForm");
-    const isId = isIdLang();
     const canBuyerCancel = Boolean(currentOrderData && currentOrderData.access_token);
 
     const tabs = [
@@ -5044,7 +4950,7 @@
         if (buyerCancelSection) buyerCancelSection.classList.add("hidden");
         if (waBtn) waBtn.classList.remove("hidden");
         if (waBtnText) {
-          waBtnText.textContent = isId ? "Ajukan Refund via WhatsApp →" : "Request Refund via WhatsApp →";
+          waBtnText.textContent = tr("qrisFailedRequestRefundBtn");
         }
       }
     } else {
@@ -5061,7 +4967,6 @@
 
   async function submitRetryGamertag() {
     if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
-    const isId = isIdLang();
     const input = document.getElementById("retryGamertagInput");
     const errEl = document.getElementById("retryGamertagError");
     const btn = document.getElementById("retryGamertagSubmitBtn");
@@ -5070,9 +4975,7 @@
     if (errEl) errEl.classList.add("hidden");
     if (newGamertag.length < 3 || newGamertag.length > 16) {
       if (errEl) {
-        errEl.textContent = isId
-          ? "Masukkan Gamertag Minecraft Bedrock (3–16 karakter)."
-          : "Please enter a valid Bedrock Gamertag (3–16 characters).";
+        errEl.textContent = tr("gtInvalidErr");
         errEl.classList.remove("hidden");
       }
       return;
@@ -5081,7 +4984,7 @@
     const origText = btn ? btn.textContent : "";
     if (btn) {
       btn.disabled = true;
-      btn.textContent = isId ? "Mengirim Ulang..." : "Resending Gift...";
+      btn.textContent = tr("resendingGiftBtn");
     }
 
     try {
@@ -5096,7 +4999,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.message || (isId ? "Gagal mengirim ulang ke Gamertag baru." : "Failed to resend gift."));
+        throw new Error(data.message || tr("retryFailMsg"));
       }
 
       const prevGt = currentOrderData.gamertag;
@@ -5117,7 +5020,7 @@
       startPaymentPolling();
     } catch (err) {
       if (errEl) {
-        errEl.textContent = (err && err.message) || (isId ? "Gagal mengirim ulang pesanan." : "Failed to retry order.");
+        errEl.textContent = (err && err.message) || tr("retryFailMsg");
         errEl.classList.remove("hidden");
       }
     } finally {
@@ -5140,22 +5043,19 @@
   }
 
   function updateExchangeSubModeLabels() {
-    const isId = isIdLang();
     const bundleBtn = document.getElementById("exchangeModeBundleBtn");
     const upgradeBtn = document.getElementById("exchangeModeUpgradeBtn");
     const hasLoaded = exchangeOptionsList.length > 0;
     const { bundleCount, upgradeCount } = getExchangeModeCounts();
     if (bundleBtn) {
-      const base = isId ? "Tukar ≤ Kredit (Multi-Item)" : "Swap ≤ Credit (Multi-Item)";
       bundleBtn.textContent = hasLoaded
-        ? isId
-          ? `Tukar ≤ Kredit (${bundleCount})`
-          : `Swap ≤ Credit (${bundleCount})`
-        : base;
+        ? tr("exchangeModeBundleCount", { count: bundleCount })
+        : tr("exchangeModeBundleBase");
     }
     if (upgradeBtn) {
-      const base = isId ? "Upgrade (+ Selisih QRIS)" : "Upgrade (+ Pay Diff)";
-      upgradeBtn.textContent = hasLoaded ? `Upgrade (${upgradeCount})` : base;
+      upgradeBtn.textContent = hasLoaded
+        ? tr("exchangeModeUpgradeCount", { count: upgradeCount })
+        : tr("exchangeModeUpgradeBase");
     }
   }
 
@@ -5183,7 +5083,6 @@
   function setExchangeSubMode(mode) {
     exchangeSubMode = mode === "upgrade" ? "upgrade" : "bundle";
     exchangeListLimit = 40;
-    const isId = isIdLang();
     const bundleBtn = document.getElementById("exchangeModeBundleBtn");
     const upgradeBtn = document.getElementById("exchangeModeUpgradeBtn");
     const activeCls =
@@ -5198,12 +5097,8 @@
     if (searchEl) {
       searchEl.placeholder =
         exchangeSubMode === "upgrade"
-          ? isId
-            ? "Cari item upgrade (+ selisih QRIS)..."
-            : "Search upgrade item (+ pay difference)..."
-          : isId
-          ? "Cari item pengganti..."
-          : "Search replacement items...";
+          ? tr("exchangeSearchUpgradePlaceholder")
+          : tr("exchangeSearchBundlePlaceholder");
     }
     const errEl = document.getElementById("exchangeItemError");
     if (errEl) errEl.classList.add("hidden");
@@ -5231,13 +5126,12 @@
     const reqSeq = ++exchangeOptionsReqSeq;
     const listEl = document.getElementById("exchangeItemList");
     const creditNote = document.getElementById("exchangeCreditNote");
-    const isId = isIdLang();
     exchangeOptionsLoading = true;
 
     if (isInitialLoad && listEl) {
       const confirmBar = document.getElementById("exchangeConfirmBar");
       if (confirmBar) confirmBar.classList.add("hidden");
-      listEl.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">${isId ? "Memuat daftar item pengganti..." : "Loading replacement items..."}</div>`;
+      listEl.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">${tr("exchangeLoadingList")}</div>`;
     }
 
     try {
@@ -5254,7 +5148,7 @@
       const data = await res.json().catch(() => ({}));
       if (reqSeq !== exchangeOptionsReqSeq) return;
       if (!res.ok || !data.success) {
-        throw new Error(data.message || (isId ? "Gagal memuat daftar item pengganti." : "Failed to load exchange options."));
+        throw new Error(data.message || tr("exchangeLoadFail"));
       }
       exchangeOptionsList = (Array.isArray(data.items) ? data.items : []).map((it, idx) => ({
         ...it,
@@ -5268,9 +5162,7 @@
       }
       exchangeOptionsOrderId = currentOrderData.order_id;
       if (creditNote) {
-        creditNote.textContent = isId
-          ? `Kredit: ${formatIdrExact(exchangeCreditIdr)}`
-          : `Credit: ${formatIdrExact(exchangeCreditIdr)}`;
+        creditNote.textContent = tr("exchangeCreditNote", { amount: formatIdrExact(exchangeCreditIdr) });
       }
       if (isInitialLoad) {
         const { bundleCount, upgradeCount } = getExchangeModeCounts();
@@ -5286,7 +5178,7 @@
       if (reqSeq !== exchangeOptionsReqSeq) return;
       exchangeBundleSyncing = false;
       if (listEl) {
-        listEl.innerHTML = `<div class="p-3 text-center text-red-400 text-[11px]">${escapeHtml(err?.message || (isId ? "Gagal memuat opsi." : "Failed to load options."))}</div>`;
+        listEl.innerHTML = `<div class="p-3 text-center text-red-400 text-[11px]">${escapeHtml(err?.message || tr("exchangeLoadFail"))}</div>`;
       }
     } finally {
       if (reqSeq === exchangeOptionsReqSeq) {
@@ -5299,7 +5191,6 @@
   function renderExchangeBundleChips() {
     const chipsEl = document.getElementById("exchangeBundleChips");
     if (!chipsEl) return;
-    const isId = isIdLang();
     const summary = exchangeBundleSummary;
     let selectedItems = summary && Array.isArray(summary.selectedItems) ? summary.selectedItems : [];
     if (exchangeBundleSyncing) {
@@ -5316,8 +5207,8 @@
     chipsEl.classList.remove("hidden");
     chipsEl.innerHTML = `
       <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-        <span>${isId ? `Item Terpilih (${selectedItems.length})` : `Selected (${selectedItems.length})`}</span>
-        <button type="button" onclick="clearBundleSelections()" class="text-red-300 hover:text-red-200 underline">${isId ? "Reset" : "Clear"}</button>
+        <span>${tr("exchangeSelectedCount", { count: selectedItems.length })}</span>
+        <button type="button" onclick="clearBundleSelections()" class="text-red-300 hover:text-red-200 underline">${tr("resetLabel")}</button>
       </div>
       <div class="flex flex-wrap gap-1.5">
         ${selectedItems
@@ -5347,7 +5238,6 @@
     const nameEl = document.getElementById("exchangeSelectedName");
     const diffEl = document.getElementById("exchangeSelectedDiff");
     const submitBtn = document.getElementById("exchangeSubmitBtn");
-    const isId = isIdLang();
     if (!confirmBar) return;
 
     if (exchangeSubMode === "bundle") {
@@ -5359,12 +5249,12 @@
         confirmBar.classList.remove("hidden");
         if (bundleBox) bundleBox.classList.remove("hidden");
         if (singleRow) singleRow.classList.add("hidden");
-        if (bundleTotalVal) bundleTotalVal.textContent = isId ? "Menghitung..." : "Calculating...";
+        if (bundleTotalVal) bundleTotalVal.textContent = tr("calculatingLabel");
         if (bundleRemVal) bundleRemVal.textContent = "...";
         if (forfeitWrap) forfeitWrap.classList.add("hidden");
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.textContent = isId ? "Memperbarui..." : "Updating...";
+          submitBtn.textContent = tr("updatingLabel");
         }
         return;
       }
@@ -5384,9 +5274,7 @@
       if (forfeitWrap && forfeitText && forfeitCb) {
         if (forfeited > 0) {
           forfeitWrap.classList.remove("hidden");
-          forfeitText.textContent = isId
-            ? `Saya menyetujui sisa kredit sebesar ${formatIdrExact(forfeited)} tidak dapat di-refund atau digunakan kembali.`
-            : `I agree that the remaining ${formatIdrExact(forfeited)} credit cannot be refunded or reused.`;
+          forfeitText.textContent = tr("exchangeForfeitText", { amount: formatIdrExact(forfeited) });
         } else {
           forfeitWrap.classList.add("hidden");
           forfeitCb.checked = false;
@@ -5396,9 +5284,7 @@
       if (submitBtn) {
         const needsConsent = forfeited > 0 && !forfeitCb?.checked;
         submitBtn.disabled = !s.canSubmit || needsConsent;
-        submitBtn.textContent = isId
-          ? `Tukar & Kirim ${s.itemCount} Item Sekarang →`
-          : `Swap & Deliver ${s.itemCount} Item(s) Now →`;
+        submitBtn.textContent = tr("exchangeSubmitBundleBtn", { count: s.itemCount });
       }
       return;
     }
@@ -5414,11 +5300,11 @@
     confirmBar.classList.remove("hidden");
     if (nameEl) nameEl.textContent = selectedExchangeItem.name;
     if (diffEl) {
-      diffEl.textContent = isId ? `Tambah ${formatIdrExact(diff)} (QRIS)` : `Pay +${formatIdrExact(diff)} (QRIS)`;
+      diffEl.textContent = tr("exchangeDiffLabel", { amount: formatIdrExact(diff) });
     }
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.textContent = isId ? "Lanjut Bayar Selisih QRIS →" : "Pay Difference via QRIS →";
+      submitBtn.textContent = tr("exchangeSubmitUpgradeBtn");
     }
   }
 
@@ -5464,12 +5350,11 @@
     const listEl = document.getElementById("exchangeItemList");
     const searchEl = document.getElementById("exchangeItemSearch");
     if (!listEl) return;
-    const isId = isIdLang();
     const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
     const prevScrollTop = options && options.preserveScroll ? listEl.scrollTop : 0;
 
     if (exchangeOptionsLoading && exchangeOptionsList.length === 0) {
-      listEl.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">${isId ? "Memuat daftar item pengganti..." : "Loading replacement items..."}</div>`;
+      listEl.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">${tr("exchangeLoadingList")}</div>`;
       return;
     }
 
@@ -5485,26 +5370,26 @@
       if (modeFiltered.length > 0 && q) {
         listEl.innerHTML = `
           <div class="p-3 text-center text-slate-400 text-[11px] space-y-2">
-            <div>${isId ? "Tidak ada item yang cocok dengan pencarian." : "No items match your search."}</div>
-            <button type="button" onclick="clearExchangeItemSearch()" class="px-2.5 py-1 rounded-lg bg-[#14274E] hover:bg-[#1E3A6E] border border-[#254B8C] text-sky-300 font-bold text-[10px]">${isId ? "Reset Pencarian" : "Reset Search"}</button>
+            <div>${tr("exchangeNoMatch")}</div>
+            <button type="button" onclick="clearExchangeItemSearch()" class="px-2.5 py-1 rounded-lg bg-[#14274E] hover:bg-[#1E3A6E] border border-[#254B8C] text-sky-300 font-bold text-[10px]">${tr("resetSearch")}</button>
           </div>
         `;
       } else if (exchangeSubMode === "upgrade" && modeFiltered.length === 0 && availBundle > 0) {
         listEl.innerHTML = `
           <div class="p-3 text-center text-slate-300 text-[11px] space-y-2">
-            <div>${isId ? "Item ini sudah berada di harga tertinggi. Gunakan tab <strong>Tukar ≤ Kredit</strong> untuk menukar dengan item lain." : "This item is already at the top price tier. Use <strong>Swap ≤ Credit</strong> to choose replacement items."}</div>
-            <button type="button" onclick="setExchangeSubMode('bundle')" class="px-2.5 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[10px]">${isId ? "Buka Tab Tukar ≤ Kredit →" : "Open Swap ≤ Credit →"}</button>
+            <div>${tr("exchangeUseBundleHintHtml")}</div>
+            <button type="button" onclick="setExchangeSubMode('bundle')" class="px-2.5 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[10px]">${tr("exchangeOpenBundleTabBtn")}</button>
           </div>
         `;
       } else if (exchangeSubMode === "bundle" && modeFiltered.length === 0 && availUpgrade > 0) {
         listEl.innerHTML = `
           <div class="p-3 text-center text-slate-300 text-[11px] space-y-2">
-            <div>${isId ? "Tidak ada item yang lebih murah atau seharga dari kredit pesanan ini. Gunakan tab <strong>Upgrade</strong> untuk naik ke item lebih tinggi." : "No items are cheaper or equal to this order credit. Use <strong>Upgrade</strong> to switch to a higher-tier item."}</div>
-            <button type="button" onclick="setExchangeSubMode('upgrade')" class="px-2.5 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[10px]">${isId ? "Buka Tab Upgrade →" : "Open Upgrade Tab →"}</button>
+            <div>${tr("exchangeUseUpgradeHintHtml")}</div>
+            <button type="button" onclick="setExchangeSubMode('upgrade')" class="px-2.5 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[10px]">${tr("exchangeOpenUpgradeTabBtn")}</button>
           </div>
         `;
       } else {
-        listEl.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">${isId ? "Tidak ada item pengganti yang tersedia." : "No replacement items available."}</div>`;
+        listEl.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">${tr("exchangeNoneAvail")}</div>`;
       }
       return;
     }
@@ -5542,20 +5427,12 @@
         const canAdd = Boolean(it.canAddToBundle);
         const disabled = !isSelected && !canAdd;
         const badgeText = isSelected
-          ? isId
-            ? "Dipilih ✓"
-            : "Selected ✓"
+          ? tr("exchangeSelectedBadge")
           : diff === 0 && bundleCount === 0
-          ? isId
-            ? "Pas Kredit"
-            : "Exact Match"
+          ? tr("exchangeExactBadge")
           : disabled
-          ? isId
-            ? "Melebihi Sisa"
-            : "Over Credit"
-          : isId
-          ? "+ Pilih"
-          : "+ Add";
+          ? tr("exchangeOverCreditBadge")
+          : tr("exchangeAddBadge");
         const badgeCls = isSelected
           ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-300"
           : disabled
@@ -5587,7 +5464,7 @@
 
     const loadMoreHtml =
       remainingCount > 0
-        ? `<button type="button" onclick="loadMoreExchangeItems()" class="w-full py-2 rounded-xl bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-sky-300 font-bold text-[11px] transition-colors">${isId ? `Tampilkan lebih banyak (+${remainingCount})` : `Show more (+${remainingCount})`}</button>`
+        ? `<button type="button" onclick="loadMoreExchangeItems()" class="w-full py-2 rounded-xl bg-[#0C1A35] hover:bg-[#14274E] border border-[#254B8C] text-sky-300 font-bold text-[11px] transition-colors">${tr("showMoreCount", { count: remainingCount })}</button>`
         : "";
 
     listEl.innerHTML = rowsHtml + loadMoreHtml;
@@ -5654,7 +5531,6 @@
 
   async function submitBuyerPaidCancel() {
     if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
-    const isId = isIdLang();
     const input = document.getElementById("buyerCancelReasonInput");
     const errEl = document.getElementById("buyerCancelError");
     const btn = document.getElementById("buyerCancelConfirmBtn");
@@ -5662,9 +5538,7 @@
     if (errEl) errEl.classList.add("hidden");
     if (reason.length < 3) {
       if (errEl) {
-        errEl.textContent = isId
-          ? "Mohon isi alasan pembatalan minimal 3 karakter."
-          : "Please enter a cancellation reason (at least 3 characters).";
+        errEl.textContent = tr("buyerCancelMinLenErr");
         errEl.classList.remove("hidden");
       }
       if (input) input.focus();
@@ -5674,7 +5548,7 @@
     const origText = btn ? btn.textContent : "";
     if (btn) {
       btn.disabled = true;
-      btn.textContent = isId ? "Membatalkan..." : "Cancelling...";
+      btn.textContent = tr("buyerCancelBusyBtn");
     }
 
     try {
@@ -5689,7 +5563,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.message || (isId ? "Gagal membatalkan pesanan." : "Failed to cancel order."));
+        throw new Error(data.message || tr("buyerCancelFailedErr"));
       }
 
       if (input) input.value = "";
@@ -5704,7 +5578,7 @@
       });
     } catch (err) {
       if (errEl) {
-        errEl.textContent = (err && err.message) || (isId ? "Gagal membatalkan pesanan." : "Failed to cancel order.");
+        errEl.textContent = (err && err.message) || tr("buyerCancelFailedErr");
         errEl.classList.remove("hidden");
       }
     } finally {
@@ -5737,15 +5611,12 @@
           saveOrderToLocalHistory({ ...currentOrderData });
           const noticeEl = document.getElementById("qrisRefundLoggedNotice");
           const expBadge = document.getElementById("qrisCancelledPaidBadge");
-          const isId = isIdLang();
           if (noticeEl && String(currentOrderData.status || "").toUpperCase() === "CANCELLED") {
-            noticeEl.textContent = isId
-              ? "✓ Permintaan refund sudah tercatat di Admin. Klik tombol di bawah jika belum chat WhatsApp."
-              : "✓ Refund request logged with Admin. Tap below if you haven't messaged WhatsApp yet.";
+            noticeEl.textContent = tr("refundLoggedNotice");
             noticeEl.classList.remove("hidden");
           }
           if (expBadge && String(currentOrderData.status || "").toUpperCase() === "CANCELLED") {
-            expBadge.textContent = isId ? "DIBATALKAN • MENUNGGU REFUND" : "CANCELLED • REFUND REQUESTED";
+            expBadge.textContent = tr("badgeCancelRefundRequested");
           }
         } else {
           const histOrd = lastRenderedHistoryMap.get(orderId);
@@ -5790,7 +5661,6 @@
 
   async function submitExchangeItem() {
     if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
-    const isId = isIdLang();
     const errEl = document.getElementById("exchangeItemError");
     const btn = document.getElementById("exchangeSubmitBtn");
     if (errEl) errEl.classList.add("hidden");
@@ -5802,9 +5672,7 @@
       const forfeited = Number(exchangeBundleSummary.forfeitedCreditIdr) || 0;
       if (forfeited > 0 && !forfeitCb?.checked) {
         if (errEl) {
-          errEl.textContent = isId
-            ? "Centang persetujuan sisa kredit tidak dapat di-refund terlebih dahulu."
-            : "Please confirm the non-refundable credit remainder notice first.";
+          errEl.textContent = tr("exchangeForfeitRequiredErr");
           errEl.classList.remove("hidden");
         }
         return;
@@ -5821,7 +5689,7 @@
     const origText = btn ? btn.textContent : "";
     if (btn) {
       btn.disabled = true;
-      btn.textContent = isId ? "Memproses..." : "Processing...";
+      btn.textContent = tr("processingLabel");
     }
 
     try {
@@ -5836,7 +5704,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.message || (isId ? "Gagal menukar item." : "Failed to exchange item."));
+        throw new Error(data.message || tr("exchangeFailedErr"));
       }
 
       if (data.mode === "UPGRADE_QRIS") {
@@ -5910,9 +5778,7 @@
         const bundleParentOrder = {
           ...currentOrderData,
           order_id: data.parentOrderId || currentOrderData.order_id,
-          item_name: isId
-            ? `${childPayloads.length} Item Pengganti`
-            : `${childPayloads.length} Replacement Items`,
+          item_name: tr("bundleItemsCount", { count: childPayloads.length }),
           amount: Number(currentOrderData.amount ?? data.creditIdr) || 0,
           credit_applied: Number(data.totalBundlePriceIdr) || 0,
           status: computeCompositeBundleStatus(childPayloads),
@@ -5930,7 +5796,7 @@
       startPaymentPolling();
     } catch (err) {
       if (errEl) {
-        errEl.textContent = (err && err.message) || (isId ? "Gagal memproses penukaran item." : "Exchange failed.");
+        errEl.textContent = (err && err.message) || tr("exchangeFailedErr");
         errEl.classList.remove("hidden");
       }
     } finally {
@@ -5951,6 +5817,7 @@
     toggleAccountPopover,
     closeAccountPopover,
     selectRegionManual,
+    selectLanguageManual,
     setThemePreference,
     toggleQuickTheme,
     toggleCompareDropdown,
