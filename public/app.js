@@ -51,6 +51,7 @@
   let maintenancePollTimer = null;
   let lastRenderedHistoryMap = new Map();
   let historyViewMode = "local"; // "local" | "search"
+  let returnToHistoryOnCheckoutClose = false;
   let alreadyOwnedActiveTab = "exchange";
   let exchangeOptionsList = [];
   let selectedExchangeItem = null;
@@ -1383,7 +1384,7 @@
     setT("copyFullReceiptBtn", "copyFullReceiptBtn");
     setT("copyOrderIdBtn", "copyOrderIdBtn");
     setT("copyReceiptToast", "copyReceiptToast");
-    setT("receiptDoneBtn", "receiptDoneBtn");
+    setT("receiptDoneBtn", returnToHistoryOnCheckoutClose ? "receiptBackToHistoryBtn" : "receiptDoneBtn");
 
     renderMaintenanceBanner();
     renderHeroStats();
@@ -2302,6 +2303,7 @@
     if (catalogItems.length === 0) return;
     const found = catalogItems.find((i) => i.id === itemId) || catalogItems[0];
     if (!found) return;
+    returnToHistoryOnCheckoutClose = false;
     currentModalItem = { ...found };
     clearAppliedVoucherState(Boolean(appliedVoucher));
 
@@ -2339,7 +2341,15 @@
     if (pollIntervalId) clearInterval(pollIntervalId);
     if (countdownIntervalId) clearInterval(countdownIntervalId);
     clearAppliedVoucherState(true);
+    const shouldReturnToHistory = returnToHistoryOnCheckoutClose;
+    returnToHistoryOnCheckoutClose = false;
     closeAnimatedModal("checkoutModal");
+    if (shouldReturnToHistory) {
+      openAnimatedModal("historyModal");
+      if (historyViewMode === "local") {
+        void loadLocalDeviceHistory();
+      }
+    }
   }
 
   async function cancelActiveOrderAndBack() {
@@ -2411,7 +2421,10 @@
     showCheckoutStep(1);
   }
 
-  function finishAndResetModal() {
+  function finishAndResetModal(skipReturnToHistory) {
+    if (skipReturnToHistory) {
+      returnToHistoryOnCheckoutClose = false;
+    }
     syncOrderUrlParam(null);
     closeCheckoutModal();
   }
@@ -2505,6 +2518,7 @@
   }
 
   function reopenActiveOrderModal() {
+    returnToHistoryOnCheckoutClose = false;
     let activeOrd = null;
     try {
       const raw = localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
@@ -3884,6 +3898,11 @@
       receiptDetails.open = false;
     }
 
+    const doneBtnEl = document.getElementById("receiptDoneBtn");
+    if (doneBtnEl) {
+      doneBtnEl.textContent = tr(returnToHistoryOnCheckoutClose ? "receiptBackToHistoryBtn" : "receiptDoneBtn");
+    }
+
     showCheckoutStep(3);
     syncBodyScrollLock();
   }
@@ -4729,6 +4748,7 @@
     }
     const st = String(found.status || "").toUpperCase();
     if (st === "SUCCESS" || st === "DELIVERED" || st === "PAID") {
+      returnToHistoryOnCheckoutClose = true;
       closeHistoryModal();
       if (!found.read_only_preview) syncOrderUrlParam(found.order_id);
       showSuccessReceipt(found);
@@ -4736,6 +4756,7 @@
       return;
     }
     if (st === "EXPIRED" || st === "CANCELLED" || st === "EXCHANGED" || st === "REFUNDED") {
+      returnToHistoryOnCheckoutClose = true;
       closeHistoryModal();
       if (!found.read_only_preview) syncOrderUrlParam(found.order_id);
       renderQrisStep(found);
@@ -4761,6 +4782,7 @@
   }
 
   function resumeFromHistory(orderId) {
+    returnToHistoryOnCheckoutClose = true;
     closeHistoryModal();
     syncOrderUrlParam(orderId);
     resumeOrderIfAvailable();
