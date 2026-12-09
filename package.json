@@ -1,0 +1,12 @@
+{
+  "name": "zwush-web",
+  "version": "1.0.0",
+  "description": "Official storefront website and Cloudflare Pages BFF proxy for Zwush Store (zwush.store)",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot run server.ts",
+    "start": "bun run server.ts",
+    "build:css": "bunx tailwindcss@3 -i ./src/input.css -o ./public/tailwind.min.css --minify"
+  }
+}
+
