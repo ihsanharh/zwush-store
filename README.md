@@ -1,25 +1,82 @@
-# zwush-web
+# zwush-store
 
-Official web storefront (`zwush.store`) for **Zwush Store** — automated The Hive Bedrock gifting with QRIS checkout.
+Official web storefront (`https://zwush.store`) for **Zwush Store** — automated The Hive Minecraft Bedrock in-game gifting with QRIS checkout.
 
-## Local Preview
+## Project Structure
 
-```bash
-bun run dev
-# Opens http://localhost:4321 (defaults to https://zwush.ihsanharh.com)
-# Optional: CORE_API_URL=http://localhost:3000 bun run dev
+```text
+├── worker.ts                    # Cloudflare Workers entrypoint (routes /api/* + serves public/)
+├── functions/api/[[path]].ts    # Edge API handler (/api/geo + cached core proxy)
+├── lib/proxy.ts                 # Shared API allowlist, security headers, sanitization & edge cache logic
+├── server.ts                    # Local Bun preview & BFF proxy server
+├── src/
+│   ├── input.css                # Tailwind CSS entrypoint
+│   ├── i18n/index.js            # i18n runtime (inlines id, lazy-loads en/zh/ja/ko JSON)
+│   └── app/                     # Modular frontend source (main, utils, modal-a11y, actions, theme, nav)
+├── public/                      # Built static assets served by Cloudflare Workers / Bun
+│   ├── index.html
+│   ├── app.js                   # Minified bundle built from src/app/main.js
+│   ├── i18n.js                  # Minified runtime built from src/i18n/index.js
+│   ├── i18n/*.json              # Per-language translation dictionaries (id, en, zh, ja, ko)
+│   ├── styles.css               # Custom styles & dark/light CSS design tokens
+│   ├── tailwind.min.css         # Minified Tailwind CSS bundle
+│   ├── _headers                 # Cloudflare security & cache headers (CSP, HSTS, Permissions-Policy)
+│   └── assets/                  # Optimized icons, SVG logo & OG preview
+└── wrangler.jsonc               # Cloudflare Workers + Static Assets configuration
 ```
 
-When `zwush-core` is reachable at `CORE_API_URL`, the storefront fetches live catalog, public sales stats, voucher validation, and creates real QRIS orders. When `zwush-core` is offline, it automatically serves preview data and a simulated QRIS flow so UI changes can be tested standalone.
+## Development & Build
 
-## Deploy to Cloudflare Pages
+Requires [Bun](https://bun.sh/).
 
-1. Connect the `zwush-web` folder in Cloudflare Pages:
-   - **Build command:** *(none — static)*
-   - **Build output directory:** `public`
-   - **Root directory:** `zwush-web` (if deploying from monorepo)
-2. Set environment variable in **Pages → Settings → Environment variables**:
-   - `CORE_API_URL`: `https://zwush.ihsanharh.com` (the allowlisted Nginx origin on `ocsgam`)
-3. Remove the temporary `302` redirect rule to `wa.me` on `zwush.store` (optionally move it to `zwush.store/wa`) and attach `zwush.store` + `www.zwush.store` as custom domains on the Pages project.
-4. *(Recommended)* Set `TURNSTILE_SECRET_KEY` in `zwush-core/.env` and enable Cloudflare Turnstile on the checkout form.
+```bash
+# Start local dev server at http://localhost:4321
+bun run dev
 
+# Optional: point to a local zwush-core instance
+CORE_API_URL=http://localhost:3000 bun run dev
+
+# Rebuild minified JS, i18n, and Tailwind CSS bundles into public/
+bun run build
+```
+
+Individual build scripts:
+- `bun run build:i18n` — bundles & minifies `src/i18n/index.js` → `public/i18n.js`
+- `bun run build:js` — bundles & minifies `src/app/main.js` → `public/app.js`
+- `bun run build:css` — compiles & minifies `src/input.css` → `public/tailwind.min.css`
+
+> **Note:** After editing files under `src/` or `public/i18n/*.json`, run `bun run build` and bump the `?v=` query parameter in `public/index.html` before deploying.
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `CORE_API_URL` | `https://zwush.ihsanharh.com` | Upstream `zwush-core` API origin proxied by `/api/*`. |
+| `PORT` | `4321` | Local Bun server port (`server.ts`). |
+| `TRUST_PROXY` | `false` | Local `server.ts` only — set to `true` only behind a trusted reverse proxy to honor `CF-Connecting-IP` / `X-Forwarded-For`. |
+
+## API Proxy, Caching & Security
+
+Both the Cloudflare Worker (`functions/api/[[path]].ts`) and local Bun server (`server.ts`) share `lib/proxy.ts`:
+
+- **Strict route allowlist** with path-traversal and encoded-delimiter rejection (`..`, `%2f`, `%5c`).
+- **Response header sanitization** (allowlists safe headers; strips upstream `Server`, `X-Powered-By`, and `Set-Cookie`).
+- **Security headers**: `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.
+- **Edge caching** (Cloudflare `caches.default` on HTTP `200` GETs):
+  - `/api/catalog`, `/api/banners`, `/api/pricing/*`: `public, max-age=30, s-maxage=60, stale-while-revalidate=300`
+  - `/api/banners/:id/image`: `public, max-age=300, s-maxage=600, stale-while-revalidate=600`
+  - `/api/stats/public`: `public, max-age=10, s-maxage=15, stale-while-revalidate=60`
+  - `/api/orders/:id/qr.png`: `private, max-age=900`
+  - Orders, vouchers, and `/api/geo`: `no-store`
+
+## Deploy to Cloudflare Workers
+
+Configured via `wrangler.jsonc` (`main: ./worker.ts`, static assets directory `./public`, `run_worker_first: ["/api/*"]`):
+
+1. Run `bun run build` so `public/` contains the latest minified bundles.
+2. Deploy via Wrangler or Cloudflare Git integration:
+   ```bash
+   bunx wrangler deploy
+   ```
+3. Ensure `CORE_API_URL` is configured in `wrangler.jsonc` or Cloudflare Worker environment variables (`https://zwush.ihsanharh.com`).
+4. Attach `zwush.store` and `www.zwush.store` as custom domains on the Worker.
