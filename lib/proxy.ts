@@ -121,19 +121,24 @@ export function isAllowedProxyRoute(method: string, pathname: string): boolean {
 }
 
 export interface ApiCachePolicy {
-    header: string;
+    clientHeader: string;
+    edgeHeader?: string;
     edgeCacheable: boolean;
 }
 
 export function getApiCachePolicy(method: string, pathname: string): ApiCachePolicy {
     if (method !== "GET") {
-        return { header: "no-store", edgeCacheable: false };
+        return { clientHeader: "no-store", edgeCacheable: false };
     }
     if (pathname.endsWith("/qr.png")) {
-        return { header: "private, max-age=900", edgeCacheable: false };
+        return { clientHeader: "private, max-age=900", edgeCacheable: false };
     }
     if (/^\/api\/banners\/[^/]+\/image$/.test(pathname)) {
-        return { header: "public, max-age=300, s-maxage=600, stale-while-revalidate=600", edgeCacheable: true };
+        return {
+            clientHeader: "public, max-age=300, stale-while-revalidate=600",
+            edgeHeader: "public, s-maxage=600, stale-while-revalidate=600",
+            edgeCacheable: true,
+        };
     }
     if (
         pathname === "/api/catalog" ||
@@ -142,12 +147,20 @@ export function getApiCachePolicy(method: string, pathname: string): ApiCachePol
         pathname === "/api/pricing/minecoins" ||
         pathname === "/api/pricing/rates"
     ) {
-        return { header: "public, max-age=30, s-maxage=60, stale-while-revalidate=300", edgeCacheable: true };
+        return {
+            clientHeader: "no-cache",
+            edgeHeader: "public, s-maxage=60, stale-while-revalidate=300",
+            edgeCacheable: true,
+        };
     }
     if (pathname === "/api/stats/public") {
-        return { header: "public, max-age=10, s-maxage=15, stale-while-revalidate=60", edgeCacheable: true };
+        return {
+            clientHeader: "no-cache",
+            edgeHeader: "public, s-maxage=15, stale-while-revalidate=60",
+            edgeCacheable: true,
+        };
     }
-    return { header: "no-store", edgeCacheable: false };
+    return { clientHeader: "no-store", edgeCacheable: false };
 }
 
 export function buildUpstreamResponseHeaders(
@@ -213,6 +226,7 @@ export async function proxyApiRequest(options: ProxyRequestOptions): Promise<Res
             const cached = await edgeCache.match(cacheKey);
             if (cached) {
                 const hitHeaders = new Headers(cached.headers);
+                hitHeaders.set("Cache-Control", cachePolicy.clientHeader);
                 hitHeaders.set("X-Edge-Cache", "HIT");
                 return new Response(cached.body, {
                     status: cached.status,
@@ -251,7 +265,7 @@ export async function proxyApiRequest(options: ProxyRequestOptions): Promise<Res
             signal: AbortSignal.timeout(15000),
         });
 
-        const outHeaders = buildUpstreamResponseHeaders(upstreamRes.headers, cachePolicy.header);
+        const outHeaders = buildUpstreamResponseHeaders(upstreamRes.headers, cachePolicy.clientHeader);
         if (cacheKey) {
             outHeaders.set("X-Edge-Cache", "MISS");
         }
@@ -262,7 +276,16 @@ export async function proxyApiRequest(options: ProxyRequestOptions): Promise<Res
         });
 
         if (cacheKey && edgeCache && upstreamRes.status === 200) {
-            const putPromise = edgeCache.put(cacheKey, response.clone()).catch(() => {});
+            const cacheHeaders = new Headers(outHeaders);
+            cacheHeaders.delete("X-Edge-Cache");
+            if (cachePolicy.edgeHeader) {
+                cacheHeaders.set("Cache-Control", cachePolicy.edgeHeader);
+            }
+            const cacheableResponse = new Response(response.clone().body, {
+                status: response.status,
+                headers: cacheHeaders,
+            });
+            const putPromise = edgeCache.put(cacheKey, cacheableResponse).catch(() => {});
             if (waitUntil) {
                 waitUntil(putPromise);
             }

@@ -62,10 +62,10 @@ Both the Cloudflare Worker (`functions/api/[[path]].ts`) and local Bun server (`
 - **Strict route allowlist** with path-traversal and encoded-delimiter rejection (`..`, `%2f`, `%5c`).
 - **Response header sanitization** (allowlists safe headers; strips upstream `Server`, `X-Powered-By`, and `Set-Cookie`).
 - **Security headers**: `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.
-- **Edge caching** (Cloudflare `caches.default` on HTTP `200` GETs):
-  - `/api/catalog`, `/api/banners`, `/api/pricing/*`: `public, max-age=30, s-maxage=60, stale-while-revalidate=300`
-  - `/api/banners/:id/image`: `public, max-age=300, s-maxage=600, stale-while-revalidate=600`
-  - `/api/stats/public`: `public, max-age=10, s-maxage=15, stale-while-revalidate=60`
+- **Edge caching** (Cloudflare `caches.default` on HTTP `200` GETs, with browser `no-cache` on JSON endpoints to prevent Cloudflare Browser Cache TTL inflation):
+  - `/api/catalog`, `/api/banners`, `/api/pricing/*`: edge `s-maxage=60, stale-while-revalidate=300` (client `no-cache`)
+  - `/api/banners/:id/image`: edge `s-maxage=600` (client `public, max-age=300, stale-while-revalidate=600`)
+  - `/api/stats/public`: edge `s-maxage=15, stale-while-revalidate=60` (client `no-cache`)
   - `/api/orders/:id/qr.png`: `private, max-age=900`
   - Orders, vouchers, and `/api/geo`: `no-store`
 
