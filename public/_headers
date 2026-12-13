@@ -2,6 +2,9 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /
   Cache-Control: no-cache
@@ -10,19 +13,25 @@
   Cache-Control: no-cache
 
 /app.js
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/i18n.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/i18n/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /styles.css
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /tailwind.min.css
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /data/*
   Cache-Control: no-cache
 
 /assets/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 /robots.txt
   Cache-Control: public, max-age=3600

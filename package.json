@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "bun --hot run server.ts",
     "start": "bun run server.ts",
-    "build:css": "bunx tailwindcss@3 -i ./src/input.css -o ./public/tailwind.min.css --minify"
+    "build:i18n": "bun build ./src/i18n/index.js --outfile ./public/i18n.js --minify --target browser",
+    "build:js": "bun build ./src/app/main.js --outfile ./public/app.js --minify --target browser",
+    "build:css": "bunx tailwindcss@3 -i ./src/input.css -o ./public/tailwind.min.css --minify",
+    "build": "bun run build:i18n && bun run build:js && bun run build:css"
   }
 }
-

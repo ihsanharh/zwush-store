@@ -2,8 +2,8 @@
 export default {
   content: [
     "./public/index.html",
-    "./public/i18n.js",
-    "./public/app.js",
+    "./src/**/*.{js,ts}",
+    "./public/i18n/*.json",
   ],
   theme: {
     extend: {
