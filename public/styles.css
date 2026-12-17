@@ -1055,6 +1055,66 @@ html[data-theme="light"] .zwush-voucher-bar-btn:hover {
   color: #064E3B;
 }
 
+.zwush-voucher-bar.is-invalid {
+  background: rgba(69, 10, 10, 0.92);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #FEE2E2;
+}
+
+.zwush-voucher-bar.is-invalid .zwush-voucher-bar-btn {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #FECACA;
+}
+
+.zwush-voucher-bar.is-invalid .zwush-voucher-bar-btn:hover {
+  background: rgba(248, 113, 113, 0.28);
+  color: #FFFFFF;
+}
+
+html[data-theme="light"] .zwush-voucher-bar.is-invalid {
+  background: rgba(254, 242, 242, 0.96);
+  border-color: #F87171;
+  color: #7F1D1D;
+}
+
+html[data-theme="light"] .zwush-voucher-bar.is-invalid .zwush-voucher-bar-btn {
+  background: rgba(185, 28, 28, 0.1);
+  border-color: rgba(185, 28, 28, 0.3);
+  color: #B91C1C;
+}
+
+html[data-theme="light"] .zwush-voucher-bar.is-invalid .zwush-voucher-bar-btn:hover {
+  background: rgba(185, 28, 28, 0.18);
+  color: #7F1D1D;
+}
+
+.zwush-card-voucher-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6EE7B7;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-theme="light"] .zwush-card-voucher-pill {
+  background: rgba(4, 120, 87, 0.1);
+  border-color: rgba(4, 120, 87, 0.3);
+  color: #047857;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .zwush-card.zwush-card-spotlight,
   .zwush-banner-spotlight {

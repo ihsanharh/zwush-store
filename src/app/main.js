@@ -57,6 +57,8 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
   const CATALOG_PAGE_SIZE = 12;
   let currentCatalogPage = 1;
   let pendingPrefillVoucherCode = "";
+  let activeCatalogVoucher = null;
+  let catalogHydrateSeq = 0;
   let spotlightItemId = "";
   let spotlightTimerId = null;
   let bannerSpotlightTimerId = null;
@@ -569,13 +571,20 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     }
 
     const reqCurrency = (activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR").toUpperCase();
+    const reqVoucher = pendingPrefillVoucherCode || "";
+    const reqSeq = ++catalogHydrateSeq;
+    const catalogParams = new URLSearchParams({ currency: reqCurrency });
+    if (reqVoucher) {
+      catalogParams.set("voucher", reqVoucher);
+    }
+
     const bannersPromise = fetchPromoBanners();
     const statsFetch =
       options.prefetchedStatsPromise ||
       fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) });
 
     const [catRes, statsRes] = await Promise.allSettled([
-      fetch(`/api/catalog?currency=${encodeURIComponent(reqCurrency)}`, { signal: AbortSignal.timeout(8000) }),
+      fetch(`/api/catalog?${catalogParams.toString()}`, { signal: AbortSignal.timeout(8000) }),
       statsFetch,
     ]);
 
@@ -583,8 +592,25 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     if (catRes.status === "fulfilled" && catRes.value.ok) {
       try {
         const data = await catRes.value.json();
+        if (reqSeq !== catalogHydrateSeq) {
+          await bannersPromise;
+          return;
+        }
         if (data.success && Array.isArray(data.items) && data.items.length > 0) {
           loadedCatalogCurrency = (data.currency || reqCurrency).toUpperCase();
+          if (data.voucher && typeof data.voucher === "object") {
+            if (data.voucher.valid) {
+              activeCatalogVoucher = data.voucher;
+              pendingPrefillVoucherCode = data.voucher.code || reqVoucher;
+            } else {
+              activeCatalogVoucher = data.voucher;
+              pendingPrefillVoucherCode = "";
+            }
+          } else {
+            activeCatalogVoucher = null;
+          }
+          renderVoucherPrefillBar();
+
           catalogItems = data.items.map((item, idx) => {
             const num = `#${String(idx + 1).padStart(2, "0")}`;
             const name = item.name;
@@ -626,8 +652,9 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
             if (refreshedModalItem) {
               currentModalItem = { ...refreshedModalItem };
               const mp = currentModalItem.pricing;
+              const useVoucher = Boolean(activeCatalogVoucher?.valid && mp && Number(mp.voucherDiscountIdr) > 0);
               const metaPrice = mp
-                ? formatServerMoney(mp.storePriceDisplay, mp.currency)
+                ? formatServerMoney(useVoucher ? mp.finalPriceDisplay : mp.storePriceDisplay, mp.currency)
                 : formatIdrExact(currentModalItem.price);
               document.getElementById("modalSelectedItemMeta").textContent = `${currentModalItem.coins} • ${metaPrice}`;
               updateModalPriceSummary();
@@ -1489,8 +1516,13 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
         .map((it) => {
           const active = it.id === item.id;
           const ip = it.pricing;
+          const cmpAmount = ip
+            ? Number(ip.voucherDiscountIdr) > 0
+              ? ip.finalPriceDisplay
+              : ip.storePriceDisplay
+            : null;
           const priceLabel = ip
-            ? formatServerMoney(ip.storePriceDisplay, ip.currency)
+            ? formatServerMoney(cmpAmount, ip.currency)
             : formatIdrExact(it.price);
           return `
             <button
@@ -1509,8 +1541,10 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
 
     const cp = item.pricing;
     if (cp) {
+      const zwushDisplay =
+        Number(cp.voucherDiscountIdr) > 0 ? cp.finalPriceDisplay : cp.storePriceDisplay;
       document.getElementById("cmpOfficialBase").textContent = formatServerMoney(cp.officialBaseDisplay, cp.currency);
-      document.getElementById("cmpZwushBase").textContent = formatServerMoney(cp.storePriceDisplay, cp.currency);
+      document.getElementById("cmpZwushBase").textContent = formatServerMoney(zwushDisplay, cp.currency);
       const cmpTaxEl = document.getElementById("cmpOfficialTax");
       const cmpZwushTaxEl = document.getElementById("cmpZwushTax");
       if (cmpTaxEl) {
@@ -1528,7 +1562,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
           : "-";
       }
       document.getElementById("cmpOfficialTotal").textContent = formatServerMoney(cp.officialTotalDisplay, cp.currency);
-      document.getElementById("cmpZwushTotal").textContent = formatServerMoney(cp.storePriceDisplay, cp.currency);
+      document.getElementById("cmpZwushTotal").textContent = formatServerMoney(zwushDisplay, cp.currency);
       document.getElementById("cmpSavingsBadge").textContent = tr("cmpSaveBadge", {
         amount: formatServerMoney(cp.totalSavedDisplay, cp.currency),
       });
@@ -1642,8 +1676,14 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
 
   function getSortedFilteredCatalogItems() {
     const query = catalogSearchQuery.trim().toLowerCase();
-    const getStorePriceSortVal = (item) => Number(item.pricing?.storePriceIdr ?? item.price) || 0;
-    const getSavePctSortVal = (item) => Number(item.pricing?.storeDiscountPercent) || 0;
+    const getStorePriceSortVal = (item) =>
+      Number(item.pricing?.finalPriceIdr ?? item.pricing?.storePriceIdr ?? item.price) || 0;
+    const getSavePctSortVal = (item) =>
+      Number(
+        (item.pricing?.voucherDiscountIdr > 0
+          ? item.pricing?.totalSavedPercent
+          : item.pricing?.storeDiscountPercent) ?? 0
+      );
 
     const filtered = catalogItems.filter((item) => {
       const matchCat = activeCatalogCategory === "all" || item.category === activeCatalogCategory;
@@ -1786,43 +1826,110 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     return true;
   }
 
+  function clearVoucherUrlParams() {
+    try {
+      const url = new URL(window.location.href);
+      let changed = false;
+      for (const key of ["voucher", "code", "promo_code"]) {
+        if (url.searchParams.has(key)) {
+          url.searchParams.delete(key);
+          changed = true;
+        }
+      }
+      if (changed) {
+        window.history.replaceState({}, "", url.toString());
+      }
+    } catch {}
+  }
+
   function renderVoucherPrefillBar() {
     const bar = document.getElementById("voucherPrefillBar");
+    const dot = document.getElementById("voucherPrefillBarDot");
     const textEl = document.getElementById("voucherPrefillBarText");
     if (!bar || !textEl) return;
 
+    if (activeCatalogVoucher && activeCatalogVoucher.valid) {
+      bar.classList.remove("is-invalid");
+      if (dot) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0";
+      }
+      const dType = String(activeCatalogVoucher.discountType || "").toUpperCase();
+      const dVal = Number(activeCatalogVoucher.discountValue) || 0;
+      const discountLabel = dType === "PERCENT" ? `-${dVal}%` : `-${formatIdrExact(dVal)}`;
+      textEl.textContent = tr("catalogVoucherActive", {
+        code: activeCatalogVoucher.code,
+        discount: discountLabel,
+      });
+      bar.classList.remove("hidden");
+      return;
+    }
+
+    if (activeCatalogVoucher && !activeCatalogVoucher.valid) {
+      bar.classList.add("is-invalid");
+      if (dot) {
+        dot.className = "w-2 h-2 rounded-full bg-red-400 shrink-0";
+      }
+      textEl.textContent = activeCatalogVoucher.message || tr("voucherInvalidErr");
+      bar.classList.remove("hidden");
+      return;
+    }
+
     if (!pendingPrefillVoucherCode) {
+      bar.classList.remove("is-invalid");
       bar.classList.add("hidden");
       return;
+    }
+
+    bar.classList.remove("is-invalid");
+    if (dot) {
+      dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0";
     }
     textEl.textContent = tr("promoVoucherReady", { code: pendingPrefillVoucherCode });
     bar.classList.remove("hidden");
   }
 
-  function setPrefilledVoucherCode(rawCode) {
+  function setPrefilledVoucherCode(rawCode, options = {}) {
     const clean = String(rawCode || "")
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9_-]/g, "")
       .slice(0, 32);
+    const prevCode = pendingPrefillVoucherCode;
+    const hadActiveVoucher = Boolean(activeCatalogVoucher);
+    const shouldSync = options.syncCatalog !== false;
+
     pendingPrefillVoucherCode = clean;
+    if (!clean) {
+      activeCatalogVoucher = null;
+    }
     renderVoucherPrefillBar();
 
     const input = document.getElementById("modalVoucherInput");
     if (input && clean) {
       input.value = clean;
     }
+
+    const needsReload =
+      shouldSync &&
+      storefrontConfigState === "ready" &&
+      (clean !== prevCode ||
+        (clean && activeCatalogVoucher?.code !== clean) ||
+        (!clean && hadActiveVoucher));
+    if (needsReload) {
+      void hydrateFromBackend();
+    }
   }
 
   function dismissPrefilledVoucher() {
-    setPrefilledVoucherCode("");
-    const feedback = document.getElementById("voucherFeedbackText");
-    if (feedback) feedback.classList.add("hidden");
-    if (appliedVoucher) {
-      removeVoucherCode();
-    } else {
-      const input = document.getElementById("modalVoucherInput");
-      if (input) input.value = "";
+    const hadCatalogVoucher = Boolean(pendingPrefillVoucherCode || activeCatalogVoucher);
+    pendingPrefillVoucherCode = "";
+    activeCatalogVoucher = null;
+    clearVoucherUrlParams();
+    renderVoucherPrefillBar();
+    clearAppliedVoucherState(true);
+    updateModalPriceSummary();
+    if (hadCatalogVoucher && storefrontConfigState === "ready") {
+      void hydrateFromBackend();
     }
   }
 
@@ -1852,7 +1959,15 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     }
 
     if (dl.voucher) {
-      setPrefilledVoucherCode(dl.voucher);
+      if (activeCatalogVoucher && activeCatalogVoucher.code === dl.voucher) {
+        if (activeCatalogVoucher.valid) {
+          const input = document.getElementById("modalVoucherInput");
+          if (input) input.value = dl.voucher;
+        }
+        renderVoucherPrefillBar();
+      } else {
+        setPrefilledVoucherCode(dl.voucher, { syncCatalog: true });
+      }
     }
 
     if (dl.sort && CATALOG_SORT_OPTIONS.some((o) => o.id === dl.sort)) {
@@ -2057,13 +2172,27 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
       .map((item) => {
         const badge = getCategoryIconBadge(item.category, item.name);
         const ip = item.pricing;
-        const savePct = ip ? Number(ip.storeDiscountPercent) || 0 : 0;
+        const hasVoucherDiscount = Boolean(
+          activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
+        );
+        const savePct = ip
+          ? Number(hasVoucherDiscount ? ip.totalSavedPercent : ip.storeDiscountPercent) || 0
+          : 0;
         const officialFormatted = ip
           ? formatServerMoney(ip.officialTotalDisplay, ip.currency)
           : formatIdrExact(item.price);
         const storeFormatted = ip
           ? formatServerMoney(ip.storePriceDisplay, ip.currency)
           : formatIdrExact(item.price);
+        const activePriceFormatted = ip
+          ? formatServerMoney(hasVoucherDiscount ? ip.finalPriceDisplay : ip.storePriceDisplay, ip.currency)
+          : formatIdrExact(item.price);
+        const strikeFormatted =
+          savePct > 0
+            ? officialFormatted
+            : hasVoucherDiscount && ip && Number(ip.storePriceDisplay) > Number(ip.finalPriceDisplay)
+            ? storeFormatted
+            : "";
         const isBanner = isBannerImageUrl(item.imageUrl);
         const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
         const artworkHtml = item.imageUrl
@@ -2099,15 +2228,22 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
             <div class="pt-2.5 border-t border-[#15284D] space-y-2.5">
               <div class="min-w-0">
                 ${
-                  savePct > 0
+                  strikeFormatted
                     ? `<div class="flex items-center gap-1.5 min-w-0">
-                        <span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>
-                        <span class="font-mono text-[11px] text-slate-500 line-through truncate">${officialFormatted}</span>
-                        <span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>
+                        ${savePct > 0 ? `<span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>` : ""}
+                        <span class="font-mono text-[11px] text-slate-500 line-through truncate">${strikeFormatted}</span>
+                        ${savePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>` : ""}
                       </div>`
                     : ""
                 }
-                <div class="font-mono text-sm sm:text-base font-black text-emerald-400 truncate">${storeFormatted}</div>
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 truncate">${activePriceFormatted}</div>
+                  ${
+                    hasVoucherDiscount
+                      ? `<span class="zwush-card-voucher-pill" title="${escapeHtml(activeCatalogVoucher.code)}">${escapeHtml(activeCatalogVoucher.code)}</span>`
+                      : ""
+                  }
+                </div>
               </div>
               <button
                 type="button"
@@ -2213,11 +2349,26 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
       appliedVoucher &&
       currentModalItem &&
       appliedVoucher.itemName === currentModalItem.name &&
-      appliedVoucher.pricing
+      appliedVoucher.pricing &&
+      Number(appliedVoucher.pricing.voucherDiscountIdr) > 0
     ) {
       return appliedVoucher.pricing;
     }
-    return currentModalItem?.pricing || null;
+    const base = currentModalItem?.pricing || null;
+    if (!base) return null;
+    if (Number(base.voucherDiscountIdr) > 0) {
+      return {
+        ...base,
+        voucherDiscountIdr: 0,
+        voucherDiscountDisplay: 0,
+        finalPriceIdr: base.storePriceIdr,
+        finalPriceDisplay: base.storePriceDisplay,
+        totalSavedIdr: base.storeDiscountIdr,
+        totalSavedDisplay: base.storeDiscountDisplay,
+        totalSavedPercent: base.storeDiscountPercent,
+      };
+    }
+    return base;
   }
 
   async function applyVoucherCode(options = {}) {
@@ -2259,6 +2410,15 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
           feedback.className = "mt-1 text-[11px] text-red-400";
           feedback.classList.remove("hidden");
         }
+        if (activeCatalogVoucher && activeCatalogVoucher.code === code) {
+          pendingPrefillVoucherCode = "";
+          activeCatalogVoucher = null;
+          clearVoucherUrlParams();
+          renderVoucherPrefillBar();
+          if (storefrontConfigState === "ready") {
+            void hydrateFromBackend();
+          }
+        }
         updateModalPriceSummary();
         return;
       }
@@ -2287,10 +2447,16 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
   }
 
   function removeVoucherCode() {
+    const hadCatalogVoucher = Boolean(pendingPrefillVoucherCode || activeCatalogVoucher);
     pendingPrefillVoucherCode = "";
+    activeCatalogVoucher = null;
+    clearVoucherUrlParams();
     renderVoucherPrefillBar();
     clearAppliedVoucherState(true);
     updateModalPriceSummary();
+    if (hadCatalogVoucher && storefrontConfigState === "ready") {
+      void hydrateFromBackend();
+    }
   }
 
   function updateModalPriceSummary() {
@@ -2431,8 +2597,11 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
       .map((it) => {
         const selected = currentModalItem && currentModalItem.id === it.id;
         const ip = it.pricing;
+        const hasCatalogVoucher = Boolean(
+          activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
+        );
         const pickerPriceLabel = ip
-          ? formatServerMoney(ip.storePriceDisplay, ip.currency)
+          ? formatServerMoney(hasCatalogVoucher ? ip.finalPriceDisplay : ip.storePriceDisplay, ip.currency)
           : formatIdrExact(it.price);
         return `
           <button
@@ -2457,12 +2626,35 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     if (!found) return;
     currentModalItem = { ...found };
     const foundPricing = found.pricing;
+    const inputCode = (document.getElementById("modalVoucherInput")?.value || "").trim().toUpperCase();
+    const useCatalogVoucher = Boolean(
+      activeCatalogVoucher?.valid &&
+        inputCode === activeCatalogVoucher.code &&
+        foundPricing &&
+        Number(foundPricing.voucherDiscountIdr) > 0
+    );
     const foundMetaPrice = foundPricing
-      ? formatServerMoney(foundPricing.storePriceDisplay, foundPricing.currency)
+      ? formatServerMoney(
+          useCatalogVoucher ? foundPricing.finalPriceDisplay : foundPricing.storePriceDisplay,
+          foundPricing.currency
+        )
       : formatIdrExact(found.price);
     document.getElementById("modalNumBadge").textContent = found.num;
     document.getElementById("modalSelectedItemName").textContent = found.name;
     document.getElementById("modalSelectedItemMeta").textContent = `${found.coins} • ${foundMetaPrice}`;
+    if (useCatalogVoucher && (!appliedVoucher || appliedVoucher.itemName !== found.name)) {
+      appliedVoucher = {
+        code: activeCatalogVoucher.code,
+        itemName: found.name,
+        discountType: String(activeCatalogVoucher.discountType || "").toUpperCase(),
+        discountValue: Number(activeCatalogVoucher.discountValue) || 0,
+        discountNominal: Number(foundPricing.voucherDiscountIdr) || 0,
+        pricing: foundPricing,
+      };
+      updateModalPriceSummary();
+      void applyVoucherCode({ silent: true });
+      return;
+    }
     updateModalPriceSummary();
     if (appliedVoucher && appliedVoucher.itemName !== found.name) {
       applyVoucherCode({ silent: true });
@@ -2484,8 +2676,29 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     }
 
     const foundPricing = found.pricing;
+    const hasMatchingCatalogVoucher = Boolean(
+      pendingPrefillVoucherCode &&
+        activeCatalogVoucher?.valid &&
+        activeCatalogVoucher.code === pendingPrefillVoucherCode &&
+        foundPricing &&
+        Number(foundPricing.voucherDiscountIdr) > 0
+    );
+    if (hasMatchingCatalogVoucher) {
+      appliedVoucher = {
+        code: activeCatalogVoucher.code,
+        itemName: found.name,
+        discountType: String(activeCatalogVoucher.discountType || "").toUpperCase(),
+        discountValue: Number(activeCatalogVoucher.discountValue) || 0,
+        discountNominal: Number(foundPricing.voucherDiscountIdr) || 0,
+        pricing: foundPricing,
+      };
+    }
+
     const foundMetaPrice = foundPricing
-      ? formatServerMoney(foundPricing.storePriceDisplay, foundPricing.currency)
+      ? formatServerMoney(
+          hasMatchingCatalogVoucher ? foundPricing.finalPriceDisplay : foundPricing.storePriceDisplay,
+          foundPricing.currency
+        )
       : formatIdrExact(found.price);
     document.getElementById("modalNumBadge").textContent = found.num;
     document.getElementById("modalSelectedItemName").textContent = found.name;
@@ -2501,7 +2714,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     showCheckoutStep(1);
     openAnimatedModal("checkoutModal");
     if (pendingPrefillVoucherCode) {
-      void applyVoucherCode({ silent: false });
+      void applyVoucherCode({ silent: hasMatchingCatalogVoucher });
     }
   }
 
@@ -2604,10 +2817,16 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     if (skipReturnToHistory) {
       returnToHistoryOnCheckoutClose = false;
     }
+    const hadCatalogVoucher = Boolean(pendingPrefillVoucherCode || activeCatalogVoucher);
     pendingPrefillVoucherCode = "";
+    activeCatalogVoucher = null;
+    clearVoucherUrlParams();
     renderVoucherPrefillBar();
     syncOrderUrlParam(null);
     closeCheckoutModal();
+    if (hadCatalogVoucher && storefrontConfigState === "ready") {
+      void hydrateFromBackend();
+    }
   }
 
   // =========================================================================
@@ -6115,6 +6334,12 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     if (!ok) return;
 
     await detectBuyerCountryOnLoad(geoPromise);
+    const initialDl = parseStorefrontDeepLink(window.location.search);
+    if (!initialDl.hasOrderParam && initialDl.voucher) {
+      pendingPrefillVoucherCode = initialDl.voucher;
+      renderVoucherPrefillBar();
+    }
+
     await Promise.all([
       ensureActiveLangLoaded(),
       hydrateFromBackend({ prefetchedStatsPromise: statsPromise }),

@@ -127,12 +127,19 @@ export interface ApiCachePolicy {
     edgeCacheable: boolean;
 }
 
-export function getApiCachePolicy(method: string, pathname: string): ApiCachePolicy {
+export function getApiCachePolicy(
+    method: string,
+    pathname: string,
+    searchParams?: URLSearchParams
+): ApiCachePolicy {
     if (method !== "GET") {
         return { clientHeader: "no-store", edgeCacheable: false };
     }
     if (pathname.endsWith("/qr.png")) {
         return { clientHeader: "private, max-age=900", edgeCacheable: false };
+    }
+    if (pathname === "/api/catalog" && (searchParams?.get("voucher") || "").trim().length > 0) {
+        return { clientHeader: "no-store", edgeCacheable: false };
     }
     if (/^\/api\/banners\/[^/]+\/image$/.test(pathname) || pathname === "/api/featured/image") {
         return {
@@ -217,7 +224,7 @@ export async function proxyApiRequest(options: ProxyRequestOptions): Promise<Res
         return jsonError(500, "CONFIG_ERROR", "CORE_API_URL environment variable is not configured");
     }
 
-    const cachePolicy = getApiCachePolicy(request.method, url.pathname);
+    const cachePolicy = getApiCachePolicy(request.method, url.pathname, url.searchParams);
     const cacheKey =
         cachePolicy.edgeCacheable && edgeCache && url.searchParams.get("fresh") !== "1"
             ? new Request(url.toString(), { method: "GET" })

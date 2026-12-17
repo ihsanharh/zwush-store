@@ -86,5 +86,17 @@ describe("zwush-web BFF proxy featured endpoints (lib/proxy.ts)", () => {
     const imagePolicy = getApiCachePolicy("GET", "/api/featured/image");
     expect(imagePolicy.edgeCacheable).toBe(true);
     expect(imagePolicy.edgeHeader).toContain("s-maxage=600");
+
+    const plainCatalogPolicy = getApiCachePolicy("GET", "/api/catalog", new URLSearchParams("currency=IDR"));
+    expect(plainCatalogPolicy.edgeCacheable).toBe(true);
+    expect(plainCatalogPolicy.clientHeader).toBe("no-cache");
+
+    const voucherCatalogPolicy = getApiCachePolicy(
+      "GET",
+      "/api/catalog",
+      new URLSearchParams("currency=IDR&voucher=HEMAT10")
+    );
+    expect(voucherCatalogPolicy.edgeCacheable).toBe(false);
+    expect(voucherCatalogPolicy.clientHeader).toBe("no-store");
   });
 });
