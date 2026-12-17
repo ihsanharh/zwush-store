@@ -110,7 +110,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261213a" />
+  <link rel="stylesheet" href="./tailwind.min.css?v=20261217a" />
   <script>
     (function () {
       try {
@@ -131,7 +131,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261213a" />
+  <link rel="stylesheet" href="./styles.css?v=20261217a" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
   <a href="#main-content" class="zwush-skip-link">Skip to main content</a>
@@ -285,6 +285,25 @@
           class="shrink-0 px-3 py-1 rounded-lg bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-[11px] transition-colors"
         >
           Buka Pesanan →
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Prefilled Voucher Bar (from ?voucher= or Promo Banner) -->
+    <div id="voucherPrefillBar" class="hidden pointer-events-auto max-w-6xl mx-auto mt-2 rounded-xl overflow-hidden shadow-lg backdrop-blur-md zwush-voucher-bar">
+      <div class="px-3.5 py-2 text-xs flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="voucherPrefillBarDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <span id="voucherPrefillBarText" class="truncate font-semibold">-</span>
+        </div>
+        <button
+          id="voucherPrefillDismissBtn"
+          type="button"
+          onclick="dismissPrefilledVoucher()"
+          aria-label="Hapus kode promo"
+          class="shrink-0 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors zwush-voucher-bar-btn"
+        >
+          ✕
         </button>
       </div>
     </div>
@@ -527,7 +546,7 @@
   <!-- ===================================================================== -->
   <section id="promoBannerSection" class="hidden pt-2 pb-4 px-4 sm:px-6">
     <div class="max-w-6xl mx-auto">
-      <div class="relative rounded-2xl bg-[#0C1A35]/95 border border-[#254B8C]/70 shadow-xl overflow-hidden">
+      <div id="promoBannerCard" class="relative rounded-2xl bg-[#0C1A35]/95 border border-[#254B8C]/70 shadow-xl overflow-hidden">
         <div id="promoCarouselViewport" class="overflow-hidden">
           <div id="promoCarouselTrack" class="zwush-carousel-track flex"></div>
         </div>
@@ -1600,7 +1619,7 @@
     </div>
   </div>
 
-  <script defer src="./i18n.js?v=20261213a"></script>
-  <script defer src="./app.js?v=20261213a"></script>
+  <script defer src="./i18n.js?v=20261217a"></script>
+  <script defer src="./app.js?v=20261217a"></script>
 </body>
 </html>

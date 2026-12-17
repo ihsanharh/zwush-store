@@ -12,7 +12,7 @@ Official web storefront (`https://zwush.store`) for **Zwush Store** — automate
 ├── src/
 │   ├── input.css                # Tailwind CSS entrypoint
 │   ├── i18n/index.js            # i18n runtime (inlines id, lazy-loads en/zh/ja/ko JSON)
-│   └── app/                     # Modular frontend source (main, utils, modal-a11y, actions, theme, nav)
+│   └── app/                     # Modular frontend source (main, deeplink, utils, modal-a11y, actions, theme, nav)
 ├── public/                      # Built static assets served by Cloudflare Workers / Bun
 │   ├── index.html
 │   ├── app.js                   # Minified bundle built from src/app/main.js
@@ -63,8 +63,8 @@ Both the Cloudflare Worker (`functions/api/[[path]].ts`) and local Bun server (`
 - **Response header sanitization** (allowlists safe headers; strips upstream `Server`, `X-Powered-By`, and `Set-Cookie`).
 - **Security headers**: `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.
 - **Edge caching** (Cloudflare `caches.default` on HTTP `200` GETs, with browser `no-cache` on JSON endpoints to prevent Cloudflare Browser Cache TTL inflation):
-  - `/api/catalog`, `/api/banners`, `/api/pricing/*`: edge `s-maxage=60, stale-while-revalidate=300` (client `no-cache`)
-  - `/api/banners/:id/image`: edge `s-maxage=600` (client `public, max-age=300, stale-while-revalidate=600`)
+  - `/api/catalog`, `/api/banners`, `/api/featured`, `/api/pricing/*`: edge `s-maxage=60, stale-while-revalidate=300` (client `no-cache`)
+  - `/api/banners/:id/image`, `/api/featured/image`: edge `s-maxage=600` (client `public, max-age=300, stale-while-revalidate=600`)
   - `/api/stats/public`: edge `s-maxage=15, stale-while-revalidate=60` (client `no-cache`)
   - `/api/orders/:id/qr.png`: `private, max-age=900`
   - Orders, vouchers, and `/api/geo`: `no-store`
@@ -80,3 +80,14 @@ Configured via `wrangler.jsonc` (`main: ./worker.ts`, static assets directory `.
    ```
 3. Ensure `CORE_API_URL` is configured in `wrangler.jsonc` or Cloudflare Worker environment variables (`https://zwush.ihsanharh.com`).
 4. Attach `zwush.store` and `www.zwush.store` as custom domains on the Worker.
+
+## URL Query Deep-Links
+
+Shareable storefront URLs support optional query parameters evaluated once catalog/banners hydrate:
+
+- `?item=Hive%2B%20Rank` (or `?product=`, `?item=01`, `?item=hive-plus-rank`) — switches to the item's catalog page, smoothly scrolls to it, and applies a ~4s glowing spotlight ring.
+- `?featured=1` (or `?featured`) — redirects to the active Featured item from `/api/featured` (falling back to promo banner / top popular item) and highlights it.
+- `?banner=1` (or `?promo=2`) — scrolls to and highlights the promo banner carousel at the matching slide.
+- `?voucher=CODE` (or `?code=`) — shows a floating voucher notice bar and auto-fills & validates `CODE` whenever checkout opens.
+- `?category=rank&q=ultimate&sort=price-asc` — filters/sorts the catalog and scrolls directly to `#katalog`.
+- `&checkout=1` (or `&buy=1`) — combines with `?item=` or `?featured=1` to open the checkout modal immediately after spotlighting.

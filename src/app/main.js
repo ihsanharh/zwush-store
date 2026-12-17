@@ -15,6 +15,7 @@ import {
 import { initDelegatedActions } from "./actions.js";
 import { createThemeController } from "./theme.js";
 import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./nav.js";
+import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink } from "./deeplink.js";
 
 (function () {
   "use strict";
@@ -55,6 +56,11 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
   let catalogSortBy = "popular";
   const CATALOG_PAGE_SIZE = 12;
   let currentCatalogPage = 1;
+  let pendingPrefillVoucherCode = "";
+  let spotlightItemId = "";
+  let spotlightTimerId = null;
+  let bannerSpotlightTimerId = null;
+  let urlDeepLinksApplied = false;
 
   let currentModalItem = null;
   let appliedVoucher = null;
@@ -394,10 +400,7 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     }
 
     if (actionType === "VOUCHER") {
-      const voucherInput = document.getElementById("modalVoucherInput");
-      if (voucherInput && actionValue) {
-        voucherInput.value = actionValue.toUpperCase();
-      }
+      setPrefilledVoucherCode(actionValue);
       if (navigator.clipboard && actionValue) {
         navigator.clipboard.writeText(actionValue.toUpperCase()).catch(() => {});
       }
@@ -1272,6 +1275,7 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     setT("receiptDoneBtn", returnToHistoryOnCheckoutClose ? "receiptBackToHistoryBtn" : "receiptDoneBtn");
 
     renderMaintenanceBanner();
+    renderVoucherPrefillBar();
     renderHeroStats();
     renderCurrentLiveFeed();
     renderComparisonTable();
@@ -1636,6 +1640,317 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
 
   let lastCategoryTabsKey = "";
 
+  function getSortedFilteredCatalogItems() {
+    const query = catalogSearchQuery.trim().toLowerCase();
+    const getStorePriceSortVal = (item) => Number(item.pricing?.storePriceIdr ?? item.price) || 0;
+    const getSavePctSortVal = (item) => Number(item.pricing?.storeDiscountPercent) || 0;
+
+    const filtered = catalogItems.filter((item) => {
+      const matchCat = activeCatalogCategory === "all" || item.category === activeCatalogCategory;
+      const matchQuery = !query || (item.searchKey ? item.searchKey.includes(query) : item.name.toLowerCase().includes(query));
+      return matchCat && matchQuery;
+    });
+
+    if (catalogSortBy === "popular") {
+      filtered.sort((a, b) => ((b.soldCount || 0) - (a.soldCount || 0)) || ((b.popular ? 1 : 0) - (a.popular ? 1 : 0)));
+    } else if (catalogSortBy === "price-asc") {
+      filtered.sort((a, b) => (getStorePriceSortVal(a) - getStorePriceSortVal(b)) || a.name.localeCompare(b.name));
+    } else if (catalogSortBy === "price-desc") {
+      filtered.sort((a, b) => (getStorePriceSortVal(b) - getStorePriceSortVal(a)) || a.name.localeCompare(b.name));
+    } else if (catalogSortBy === "discount-desc") {
+      filtered.sort((a, b) => (getSavePctSortVal(b) - getSavePctSortVal(a)) || (getStorePriceSortVal(a) - getStorePriceSortVal(b)));
+    } else if (catalogSortBy === "name-asc") {
+      filtered.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (catalogSortBy === "name-desc") {
+      filtered.sort((a, b) => b.name.localeCompare(a.name));
+    }
+
+    return filtered;
+  }
+
+  function scrollElementIntoFocus(el) {
+    if (!el) return;
+    const revealParent = el.closest("[data-reveal]");
+    if (revealParent) revealParent.classList.add("is-visible");
+    if (el.hasAttribute("data-reveal")) el.classList.add("is-visible");
+
+    const headerHeight = document.getElementById("siteHeader")?.getBoundingClientRect().height || 76;
+    const rect = el.getBoundingClientRect();
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const viewH = window.innerHeight || 800;
+    const availableH = Math.max(200, viewH - headerHeight - 16);
+    const offset =
+      rect.height < availableH
+        ? headerHeight + Math.round((availableH - rect.height) / 2)
+        : headerHeight + 16;
+    const targetY = Math.max(0, Math.round(rect.top + scrollY - offset));
+    window.scrollTo({ top: targetY, behavior: "smooth" });
+  }
+
+  function clearItemSpotlight() {
+    if (spotlightTimerId) {
+      clearTimeout(spotlightTimerId);
+      spotlightTimerId = null;
+    }
+    spotlightItemId = "";
+    document.querySelectorAll(".zwush-card-spotlight").forEach((el) => {
+      el.classList.remove("zwush-card-spotlight");
+    });
+  }
+
+  function highlightCatalogItem(item, { openCheckout = false } = {}) {
+    if (!item) return false;
+    let filtered = getSortedFilteredCatalogItems();
+    let idx = filtered.findIndex((i) => i.id === item.id);
+    if (idx < 0) {
+      activeCatalogCategory = "all";
+      catalogSearchQuery = "";
+      const searchEl = document.getElementById("catalogSearchInput");
+      if (searchEl) searchEl.value = "";
+      const clearBtn = document.getElementById("clearCatalogSearchBtn");
+      if (clearBtn) clearBtn.classList.add("hidden");
+      filtered = getSortedFilteredCatalogItems();
+      idx = filtered.findIndex((i) => i.id === item.id);
+    }
+    if (idx < 0) return false;
+
+    clearItemSpotlight();
+    currentCatalogPage = Math.floor(idx / CATALOG_PAGE_SIZE) + 1;
+    spotlightItemId = item.id;
+    renderCatalog();
+
+    const catalogSection = document.getElementById("katalog");
+    if (catalogSection) catalogSection.classList.add("is-visible");
+
+    const runScroll = () => {
+      const gridEl = document.getElementById("catalogGrid");
+      const safeId =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(String(item.id))
+          : String(item.id).replace(/"/g, '\\"');
+      const cardEl = gridEl?.querySelector(`[data-item-id="${safeId}"]`) || catalogSection;
+      scrollElementIntoFocus(cardEl);
+    };
+
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => requestAnimationFrame(runScroll));
+    } else {
+      runScroll();
+    }
+
+    spotlightTimerId = setTimeout(() => {
+      clearItemSpotlight();
+    }, 4400);
+
+    if (openCheckout) {
+      setTimeout(() => {
+        openCheckoutModal(item.id);
+      }, 450);
+    }
+    return true;
+  }
+
+  function highlightPromoBanner(rawTarget) {
+    if (promoBanners.length === 0) return false;
+    const idx = findPromoBannerIndex(promoBanners, rawTarget);
+    if (idx < 0) return false;
+
+    goToPromoSlide(idx, true);
+
+    const bannerCard = document.getElementById("promoBannerCard") || document.getElementById("promoBannerSection");
+    if (!bannerCard) return false;
+
+    if (bannerSpotlightTimerId) {
+      clearTimeout(bannerSpotlightTimerId);
+      bannerSpotlightTimerId = null;
+    }
+
+    bannerCard.classList.remove("zwush-banner-spotlight");
+    void bannerCard.offsetWidth;
+    bannerCard.classList.add("zwush-banner-spotlight");
+
+    const runScroll = () => {
+      scrollElementIntoFocus(bannerCard);
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => requestAnimationFrame(runScroll));
+    } else {
+      runScroll();
+    }
+
+    bannerSpotlightTimerId = setTimeout(() => {
+      bannerCard.classList.remove("zwush-banner-spotlight");
+      bannerSpotlightTimerId = null;
+    }, 4400);
+
+    return true;
+  }
+
+  function renderVoucherPrefillBar() {
+    const bar = document.getElementById("voucherPrefillBar");
+    const textEl = document.getElementById("voucherPrefillBarText");
+    if (!bar || !textEl) return;
+
+    if (!pendingPrefillVoucherCode) {
+      bar.classList.add("hidden");
+      return;
+    }
+    textEl.textContent = tr("promoVoucherReady", { code: pendingPrefillVoucherCode });
+    bar.classList.remove("hidden");
+  }
+
+  function setPrefilledVoucherCode(rawCode) {
+    const clean = String(rawCode || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "")
+      .slice(0, 32);
+    pendingPrefillVoucherCode = clean;
+    renderVoucherPrefillBar();
+
+    const input = document.getElementById("modalVoucherInput");
+    if (input && clean) {
+      input.value = clean;
+    }
+  }
+
+  function dismissPrefilledVoucher() {
+    setPrefilledVoucherCode("");
+    const feedback = document.getElementById("voucherFeedbackText");
+    if (feedback) feedback.classList.add("hidden");
+    if (appliedVoucher) {
+      removeVoucherCode();
+    } else {
+      const input = document.getElementById("modalVoucherInput");
+      if (input) input.value = "";
+    }
+  }
+
+  function findCategoryByQuery(rawCategory) {
+    const norm = String(rawCategory || "").trim().toLowerCase();
+    if (!norm) return null;
+    return (
+      categoriesList.find((c) => {
+        if (String(c.id || "").toLowerCase() === norm) return true;
+        if (String(c.labelEn || "").toLowerCase() === norm) return true;
+        if (String(c.labelId || "").toLowerCase() === norm) return true;
+        if (c.labels && Object.values(c.labels).some((lbl) => String(lbl || "").toLowerCase() === norm)) {
+          return true;
+        }
+        return false;
+      }) || null
+    );
+  }
+
+  async function applyInitialUrlDeepLinks() {
+    if (urlDeepLinksApplied) return false;
+    urlDeepLinksApplied = true;
+
+    const dl = parseStorefrontDeepLink(window.location.search);
+    if (!dl.hasAnyDeepLink || dl.hasOrderParam) {
+      return false;
+    }
+
+    if (dl.voucher) {
+      setPrefilledVoucherCode(dl.voucher);
+    }
+
+    if (dl.sort && CATALOG_SORT_OPTIONS.some((o) => o.id === dl.sort)) {
+      catalogSortBy = dl.sort;
+      renderCatalogSortDropdown();
+    }
+
+    if (dl.item) {
+      const matchedItem = findCatalogItemByQuery(catalogItems, dl.item);
+      if (matchedItem) {
+        return highlightCatalogItem(matchedItem, { openCheckout: dl.openCheckout });
+      }
+
+      const searchEl = document.getElementById("catalogSearchInput");
+      const clearBtn = document.getElementById("clearCatalogSearchBtn");
+      catalogSearchQuery = dl.item;
+      activeCatalogCategory = "all";
+      currentCatalogPage = 1;
+      if (searchEl) searchEl.value = dl.item;
+      if (clearBtn) clearBtn.classList.remove("hidden");
+      renderCatalog();
+      scrollElementIntoFocus(document.getElementById("katalog"));
+      return true;
+    }
+
+    if (dl.banner) {
+      if (highlightPromoBanner(dl.banner)) {
+        return true;
+      }
+      scrollElementIntoFocus(document.getElementById("katalog"));
+      return true;
+    }
+
+    if (dl.featured) {
+      if (dl.featured.toLowerCase() === "banner" && promoBanners.length > 0) {
+        return highlightPromoBanner("1");
+      }
+
+      const reqCurrency = encodeURIComponent(
+        activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR"
+      );
+      try {
+        const res = await fetch(`/api/featured?currency=${reqCurrency}`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const feat = data?.featured;
+          if (feat && feat.enabled && feat.available && feat.itemName) {
+            const featItem =
+              findCatalogItemByQuery(catalogItems, feat.itemName) ||
+              (feat.item?.id ? findCatalogItemByQuery(catalogItems, feat.item.id) : null);
+            if (featItem) {
+              return highlightCatalogItem(featItem, { openCheckout: dl.openCheckout });
+            }
+          }
+        }
+      } catch {}
+
+      if (promoBanners.length > 0) {
+        return highlightPromoBanner(dl.featured);
+      }
+
+      const fallbackItem = catalogItems.find((i) => i.popular) || catalogItems[0] || null;
+      if (fallbackItem) {
+        return highlightCatalogItem(fallbackItem, { openCheckout: dl.openCheckout });
+      }
+      scrollElementIntoFocus(document.getElementById("katalog"));
+      return true;
+    }
+
+    if (dl.category || dl.search) {
+      if (dl.category) {
+        const matchedCat = findCategoryByQuery(dl.category);
+        activeCatalogCategory = matchedCat?.id || "all";
+      }
+      if (dl.search) {
+        catalogSearchQuery = dl.search;
+        const searchEl = document.getElementById("catalogSearchInput");
+        const clearBtn = document.getElementById("clearCatalogSearchBtn");
+        if (searchEl) searchEl.value = dl.search;
+        if (clearBtn) clearBtn.classList.remove("hidden");
+      }
+      currentCatalogPage = 1;
+      renderCatalog();
+      scrollElementIntoFocus(document.getElementById("katalog"));
+      return true;
+    }
+
+    if (dl.sort) {
+      renderCatalog();
+      scrollElementIntoFocus(document.getElementById("katalog"));
+      return true;
+    }
+
+    return Boolean(dl.voucher);
+  }
+
   function renderCatalog() {
     const tabsEl = document.getElementById("categoryTabsContainer");
     const nextTabsKey = `${categoriesList.length}:${catalogItems.length}:${activeCatalogCategory}:${activeLang}`;
@@ -1670,28 +1985,7 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     }
 
     const query = catalogSearchQuery.trim().toLowerCase();
-    const getStorePriceSortVal = (item) => Number(item.pricing?.storePriceIdr ?? item.price) || 0;
-    const getSavePctSortVal = (item) => Number(item.pricing?.storeDiscountPercent) || 0;
-
-    const filtered = catalogItems.filter((item) => {
-      const matchCat = activeCatalogCategory === "all" || item.category === activeCatalogCategory;
-      const matchQuery = !query || (item.searchKey ? item.searchKey.includes(query) : item.name.toLowerCase().includes(query));
-      return matchCat && matchQuery;
-    });
-
-    if (catalogSortBy === "popular") {
-      filtered.sort((a, b) => ((b.soldCount || 0) - (a.soldCount || 0)) || ((b.popular ? 1 : 0) - (a.popular ? 1 : 0)));
-    } else if (catalogSortBy === "price-asc") {
-      filtered.sort((a, b) => (getStorePriceSortVal(a) - getStorePriceSortVal(b)) || a.name.localeCompare(b.name));
-    } else if (catalogSortBy === "price-desc") {
-      filtered.sort((a, b) => (getStorePriceSortVal(b) - getStorePriceSortVal(a)) || a.name.localeCompare(b.name));
-    } else if (catalogSortBy === "discount-desc") {
-      filtered.sort((a, b) => (getSavePctSortVal(b) - getSavePctSortVal(a)) || (getStorePriceSortVal(a) - getStorePriceSortVal(b)));
-    } else if (catalogSortBy === "name-asc") {
-      filtered.sort((a, b) => a.name.localeCompare(b.name));
-    } else if (catalogSortBy === "name-desc") {
-      filtered.sort((a, b) => b.name.localeCompare(a.name));
-    }
+    const filtered = getSortedFilteredCatalogItems();
 
     const gridEl = document.getElementById("catalogGrid");
     const paginationEl = document.getElementById("catalogPaginationWrap");
@@ -1780,7 +2074,8 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
 
         return `
           <article
-            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col justify-between gap-3 shadow-sm min-w-0"
+            data-item-id="${escapeHtml(item.id)}"
+            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col justify-between gap-3 shadow-sm min-w-0${spotlightItemId === item.id ? " zwush-card-spotlight" : ""}"
           >
             <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-3"} border border-[#15284D] flex items-center justify-center overflow-hidden">
               <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${badge.label}</span>
@@ -1992,6 +2287,8 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
   }
 
   function removeVoucherCode() {
+    pendingPrefillVoucherCode = "";
+    renderVoucherPrefillBar();
     clearAppliedVoucherState(true);
     updateModalPriceSummary();
   }
@@ -2176,9 +2473,15 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     if (catalogItems.length === 0) return;
     const found = catalogItems.find((i) => i.id === itemId) || catalogItems[0];
     if (!found) return;
+    clearItemSpotlight();
     returnToHistoryOnCheckoutClose = false;
     currentModalItem = { ...found };
     clearAppliedVoucherState(Boolean(appliedVoucher));
+
+    const voucherInput = document.getElementById("modalVoucherInput");
+    if (pendingPrefillVoucherCode && voucherInput) {
+      voucherInput.value = pendingPrefillVoucherCode;
+    }
 
     const foundPricing = found.pricing;
     const foundMetaPrice = foundPricing
@@ -2197,6 +2500,9 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     updateModalPriceSummary();
     showCheckoutStep(1);
     openAnimatedModal("checkoutModal");
+    if (pendingPrefillVoucherCode) {
+      void applyVoucherCode({ silent: false });
+    }
   }
 
   function showCheckoutStep(step) {
@@ -2298,6 +2604,8 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     if (skipReturnToHistory) {
       returnToHistoryOnCheckoutClose = false;
     }
+    pendingPrefillVoucherCode = "";
+    renderVoucherPrefillBar();
     syncOrderUrlParam(null);
     closeCheckoutModal();
   }
@@ -5729,6 +6037,7 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     selectModalItem,
     applyVoucherCode,
     removeVoucherCode,
+    dismissPrefilledVoucher,
     openGamertagConfirmModal,
     closeGamertagConfirmModal,
     confirmAndCreateQrisOrder,
@@ -5817,11 +6126,12 @@ import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./
     const checkoutOpen = Boolean(
       checkoutEl && (checkoutEl.dataset.modalActive === "1" || !checkoutEl.classList.contains("hidden"))
     );
+    const deepLinkHandled = !checkoutOpen ? await applyInitialUrlDeepLinks() : false;
     let skippedThisSession = false;
     try {
       skippedThisSession = sessionStorage.getItem(GAMERTAG_SKIPPED_SESSION_KEY) === "1";
     } catch {}
-    if (!savedPlayerGamertag && !skippedThisSession && !checkoutOpen) {
+    if (!savedPlayerGamertag && !skippedThisSession && !checkoutOpen && !deepLinkHandled) {
       openGamertagSetupModal(true);
     }
   }

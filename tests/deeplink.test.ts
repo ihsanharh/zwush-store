@@ -1,0 +1,90 @@
+import { describe, it, expect } from "bun:test";
+import {
+  findCatalogItemByQuery,
+  findPromoBannerIndex,
+  parseStorefrontDeepLink,
+} from "../src/app/deeplink.js";
+import { getApiCachePolicy, isAllowedProxyRoute } from "../lib/proxy";
+
+describe("zwush-web URL query deep-link helpers (src/app/deeplink.js)", () => {
+  it("parses item, featured, banner/promo, voucher, category, search, sort, and checkout flags", () => {
+    const itemLink = parseStorefrontDeepLink("?item=Hive%2B+Rank&voucher=zwush10!&checkout=1");
+    expect(itemLink.item).toBe("Hive+ Rank");
+    expect(itemLink.voucher).toBe("ZWUSH10");
+    expect(itemLink.openCheckout).toBe(true);
+    expect(itemLink.hasAnyDeepLink).toBe(true);
+    expect(itemLink.hasOrderParam).toBe(false);
+
+    const bareFeatured = parseStorefrontDeepLink("?featured");
+    expect(bareFeatured.featured).toBe("1");
+    expect(bareFeatured.hasAnyDeepLink).toBe(true);
+
+    const disabledFeatured = parseStorefrontDeepLink("?featured=0&promo=false");
+    expect(disabledFeatured.featured).toBeNull();
+    expect(disabledFeatured.banner).toBeNull();
+    expect(disabledFeatured.hasAnyDeepLink).toBe(false);
+
+    const promoAndFilter = parseStorefrontDeepLink("?promo=2&cat=rank&q=ultimate&sort=price-asc&buy=true");
+    expect(promoAndFilter.banner).toBe("2");
+    expect(promoAndFilter.category).toBe("rank");
+    expect(promoAndFilter.search).toBe("ultimate");
+    expect(promoAndFilter.sort).toBe("price-asc");
+    expect(promoAndFilter.openCheckout).toBe(true);
+
+    const orderLink = parseStorefrontDeepLink("?order=ORD-12345&item=Hive");
+    expect(orderLink.hasOrderParam).toBe(true);
+  });
+
+  it("matches catalog items by ID, exact name, catalog number, slug (+/plus), and shortest substring", () => {
+    const sampleCatalog = [
+      { id: "it-1", num: "#01", name: "Hive+ Rank" },
+      { id: "it-2", num: "#02", name: "Hive Ultimate Rank" },
+      { id: "it-3", num: "#10", name: "Endolotl Pet" },
+      { id: "it-4", num: "#11", name: "Endolotl Plush Mount" },
+    ];
+
+    expect(findCatalogItemByQuery(sampleCatalog, "it-2")?.id).toBe("it-2");
+    expect(findCatalogItemByQuery(sampleCatalog, "hive+ rank")?.id).toBe("it-1");
+    expect(findCatalogItemByQuery(sampleCatalog, "#01")?.id).toBe("it-1");
+    expect(findCatalogItemByQuery(sampleCatalog, "10")?.id).toBe("it-3");
+    // Unencoded '+' in ?item=Hive+Rank decodes to "Hive Rank"
+    expect(findCatalogItemByQuery(sampleCatalog, "Hive Rank")?.id).toBe("it-1");
+    expect(findCatalogItemByQuery(sampleCatalog, "hive-plus-rank")?.id).toBe("it-1");
+    // Substring picks shortest match first
+    expect(findCatalogItemByQuery(sampleCatalog, "endolotl")?.id).toBe("it-3");
+    expect(findCatalogItemByQuery(sampleCatalog, "x")?.id).toBeUndefined();
+    expect(findCatalogItemByQuery(sampleCatalog, "nonexistent")).toBeNull();
+  });
+
+  it("resolves promo banner slide indexes by numeric index, ID, title, item name, or badge", () => {
+    const banners = [
+      { id: "ban-1", title: "Weekend Sale", badge: "PROMO", item: { name: "Hive+ Rank" } },
+      { id: "ban-2", title: "New Mount Bundle", badge: "HOT", item: { name: "Endolotl Plush Mount" } },
+    ];
+
+    expect(findPromoBannerIndex([], "1")).toBe(-1);
+    expect(findPromoBannerIndex(banners, "1")).toBe(0);
+    expect(findPromoBannerIndex(banners, "2")).toBe(1);
+    expect(findPromoBannerIndex(banners, "ban-2")).toBe(1);
+    expect(findPromoBannerIndex(banners, "mount")).toBe(1);
+    expect(findPromoBannerIndex(banners, "promo")).toBe(0);
+    expect(findPromoBannerIndex(banners, "unknown")).toBe(0);
+  });
+});
+
+describe("zwush-web BFF proxy featured endpoints (lib/proxy.ts)", () => {
+  it("allows GET /api/featured and /api/featured/image with edge cache policies", () => {
+    expect(isAllowedProxyRoute("GET", "/api/featured")).toBe(true);
+    expect(isAllowedProxyRoute("GET", "/api/featured/image")).toBe(true);
+    expect(isAllowedProxyRoute("PUT", "/api/featured")).toBe(false);
+    expect(isAllowedProxyRoute("PATCH", "/api/featured/toggle")).toBe(false);
+
+    const featuredPolicy = getApiCachePolicy("GET", "/api/featured");
+    expect(featuredPolicy.edgeCacheable).toBe(true);
+    expect(featuredPolicy.clientHeader).toBe("no-cache");
+
+    const imagePolicy = getApiCachePolicy("GET", "/api/featured/image");
+    expect(imagePolicy.edgeCacheable).toBe(true);
+    expect(imagePolicy.edgeHeader).toContain("s-maxage=600");
+  });
+});

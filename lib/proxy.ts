@@ -73,6 +73,7 @@ export function isAllowedProxyRoute(method: string, pathname: string): boolean {
     if (method === "GET" && pathname === "/api/stats/public") return true;
     if (method === "GET" && pathname === "/api/catalog") return true;
     if (method === "GET" && pathname === "/api/banners") return true;
+    if (method === "GET" && (pathname === "/api/featured" || pathname === "/api/featured/image")) return true;
     if (
         method === "GET" &&
         (pathname === "/api/pricing/config" ||
@@ -133,7 +134,7 @@ export function getApiCachePolicy(method: string, pathname: string): ApiCachePol
     if (pathname.endsWith("/qr.png")) {
         return { clientHeader: "private, max-age=900", edgeCacheable: false };
     }
-    if (/^\/api\/banners\/[^/]+\/image$/.test(pathname)) {
+    if (/^\/api\/banners\/[^/]+\/image$/.test(pathname) || pathname === "/api/featured/image") {
         return {
             clientHeader: "public, max-age=300, stale-while-revalidate=600",
             edgeHeader: "public, s-maxage=600, stale-while-revalidate=600",
@@ -143,6 +144,7 @@ export function getApiCachePolicy(method: string, pathname: string): ApiCachePol
     if (
         pathname === "/api/catalog" ||
         pathname === "/api/banners" ||
+        pathname === "/api/featured" ||
         pathname === "/api/pricing/config" ||
         pathname === "/api/pricing/minecoins" ||
         pathname === "/api/pricing/rates"

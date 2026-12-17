@@ -886,13 +886,15 @@ html[data-theme="light"] #promoNextBtn:hover {
   #regionNoticeBar,
   #maintenanceNoticeBar,
   #activeOrderBar,
+  #voucherPrefillBar,
   section .backdrop-blur-sm {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
 
   #paymentStatusDot,
-  #activeOrderBarDot {
+  #activeOrderBarDot,
+  #voucherPrefillBarDot {
     animation: none !important;
   }
 
@@ -978,4 +980,87 @@ html[data-theme="light"] #promoNextBtn:hover {
 
 html[data-theme="light"] .zwush-progress-track {
   background: rgba(15, 23, 42, 0.1);
+}
+
+/* ========================================================================= */
+/* SPOTLIGHT GLOW & VOUCHER PREFILL BAR (URL DEEP-LINKS)                     */
+/* ========================================================================= */
+@keyframes zwushSpotlightGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(45, 140, 255, 0.9),
+      0 0 24px 4px rgba(45, 140, 255, 0.48),
+      0 0 44px 10px rgba(52, 211, 153, 0.22);
+    border-color: #38BDF8;
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(52, 211, 153, 0.95),
+      0 0 36px 8px rgba(45, 140, 255, 0.72),
+      0 0 64px 16px rgba(52, 211, 153, 0.34);
+    border-color: #34D399;
+  }
+}
+
+.zwush-card.zwush-card-spotlight,
+.zwush-banner-spotlight {
+  contain: style;
+  content-visibility: visible;
+  position: relative;
+  z-index: 10;
+  border-color: #38BDF8 !important;
+  animation: zwushSpotlightGlow 1.35s ease-in-out 3;
+}
+
+.zwush-card.zwush-card-spotlight {
+  transform: translateY(-3px);
+}
+
+html[data-theme="light"] .zwush-card.zwush-card-spotlight,
+html[data-theme="light"] .zwush-banner-spotlight {
+  border-color: #2563EB !important;
+}
+
+.zwush-voucher-bar {
+  background: rgba(6, 40, 32, 0.92);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #ECFDF5;
+}
+
+.zwush-voucher-bar-btn {
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #A7F3D0;
+}
+
+.zwush-voucher-bar-btn:hover {
+  background: rgba(52, 211, 153, 0.26);
+  color: #FFFFFF;
+}
+
+html[data-theme="light"] .zwush-voucher-bar {
+  background: rgba(236, 253, 245, 0.96);
+  border-color: #34D399;
+  color: #064E3B;
+}
+
+html[data-theme="light"] .zwush-voucher-bar-btn {
+  background: rgba(4, 120, 87, 0.1);
+  border-color: rgba(4, 120, 87, 0.3);
+  color: #047857;
+}
+
+html[data-theme="light"] .zwush-voucher-bar-btn:hover {
+  background: rgba(4, 120, 87, 0.18);
+  color: #064E3B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zwush-card.zwush-card-spotlight,
+  .zwush-banner-spotlight {
+    animation: none !important;
+    box-shadow:
+      0 0 0 2px rgba(45, 140, 255, 0.95),
+      0 0 20px 2px rgba(45, 140, 255, 0.4) !important;
+  }
 }
