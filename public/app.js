@@ -89,12 +89,12 @@ function k(A){return String(A||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").re
                 ${D0}
               </div>
 
-              <h3 class="font-extrabold text-xs text-white leading-tight mt-2 truncate" title="${k(h)}">${k(h)}</h3>
+              <h3 class="line-clamp-2 min-h-[2rem] font-extrabold text-xs text-white leading-tight mt-2" title="${k(h)}">${k(h)}</h3>
 
               <div class="mt-1 space-y-0.5 min-w-0">
-                <div class="font-mono text-[10px] text-slate-400 line-through leading-none truncate">${C}</div>
-                <div class="flex items-center gap-1 min-w-0">
-                  <div class="font-mono text-[13px] font-black text-emerald-400 leading-tight truncate">${i}</div>
+                <div class="font-mono text-[10px] text-slate-400 line-through leading-tight">${C}</div>
+                <div class="flex flex-wrap items-center gap-1 min-w-0">
+                  <div class="font-mono text-[13px] font-black text-emerald-400 leading-tight">${i}</div>
                   ${M?`<span class="zwush-card-voucher-pill" title="${k(y.code)}">${k(y.code)}</span>`:""}
                 </div>
               </div>
@@ -172,21 +172,23 @@ function k(A){return String(A||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").re
 
             <div class="min-w-0 space-y-1">
               <h3 class="line-clamp-2 min-h-[2.4rem] sm:min-h-[2.6rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${k(G)}</h3>
-              <div class="text-[11px] text-slate-400 truncate">${k(N.coins)}${N.soldCount>0?` • <span class="text-slate-300 font-semibold">${N.soldCount.toLocaleString(X1())} ${k(U("soldCountLabel"))}</span>`:""}</div>
+              <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10.5px] sm:text-[11px] text-slate-400 leading-snug">
+                <span>${k(N.coins)}</span>${N.soldCount>0?`<span class="text-slate-300 font-semibold">• ${N.soldCount.toLocaleString(X1())} ${k(U("soldCountLabel"))}</span>`:""}
+              </div>
             </div>
 
             <div class="pt-2.5 border-t border-[#15284D] space-y-2.5">
               <div class="min-w-0 space-y-1">
-                ${C?`<div class="flex items-center gap-1.5 min-w-0">
+                ${C?`<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                         ${h>0?`<span class="text-[10px] text-slate-500 shrink-0">${k(U("storeWord"))}</span>`:""}
-                        <span class="font-mono text-[11px] text-slate-500 line-through truncate">${C}</span>
+                        <span class="font-mono text-[11px] text-slate-500 line-through">${C}</span>
                         ${h>0?`<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${h}%</span>`:""}
                       </div>`:""}
                 ${H?`<div class="flex items-center gap-1 min-w-0">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-none truncate max-w-full" title="${k(j.hiveEventName||"Hive Event Sale")}">⚡ ${k(j.hiveEventName||"Hive Event")} -${j.hiveEventDiscountPercent}%</span>
+                        <span class="inline-flex flex-wrap items-center gap-x-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-tight max-w-full" title="${k(j.hiveEventName||"Hive Event Sale")}"><span>⚡ ${k(j.hiveEventName||"Hive Event")}</span><span class="shrink-0">-${j.hiveEventDiscountPercent}%</span></span>
                       </div>`:""}
                 <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 truncate">${I}</div>
+                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight">${I}</div>
                   ${w?`<span class="zwush-card-voucher-pill" title="${k(y.code)}">${k(y.code)}</span>`:""}
                 </div>
               </div>
@@ -410,21 +412,21 @@ Alasan: ${M}`);N=`
                 ${U("historyDetailsBtn")}
               </button>
             `;let G=Number(Z.amount)>0?Number(Z.amount):Number(Z.credit_applied||Z.pricing?.creditAppliedIdr||0),j=Number(Z.amount)===0&&G>0,w=Array.isArray(Z.previous_gamertags)?Z.previous_gamertags:[];return`
-            <div class="p-3.5 rounded-xl bg-[#050D1E] border border-[#15284D] flex items-center justify-between gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#050D1E] border border-[#15284D] flex items-start justify-between gap-3 text-xs">
               <div class="min-w-0 space-y-0.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-mono font-bold text-white">${k(Z.order_id)}</span>
                   <span class="px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold ${Q.cls}">${k(Q.label)}</span>
                   <span class="px-1.5 py-0.5 rounded bg-[#0C1A35] border border-[#15284D] font-mono text-[10px] text-slate-300">${k(q)}</span>
                 </div>
-                <div class="font-bold text-slate-200 truncate pt-0.5">${k(Z.item_name)}</div>
+                <div class="font-bold text-slate-200 leading-snug break-words pt-0.5">${k(Z.item_name)}</div>
                 <div class="text-[11px] text-slate-400">
                   <span class="font-mono text-sky-300">${k(Z.gamertag||"-")}</span>${w.length>0?` <span class="font-mono text-[10px] text-slate-500">${k(U("historyFromPrevGt",{gts:w.join(", ")}))}</span>`:""} • <span class="font-mono text-emerald-400">${D(G)}${j?` (${U("historyCreditTag")})`:""}</span>
                 </div>
                 ${_?`<div class="text-[10px] text-slate-500 font-mono">${k(_)}</div>`:""}
-                ${K==="FAILED"&&Z.failure_reason?`<div class="text-[10px] text-red-400 font-mono truncate">${k(Z.failure_reason)}</div>`:""}
-                ${K==="REFUNDED"?`<div class="text-[10px] text-emerald-300 truncate">${U("historyRefundedWord")}${Z.refunded_at?` • ${k(new Date(Z.refunded_at).toLocaleString(X1(),{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}))}`:""}${Z.refund_note?` • ${k(Z.refund_note)}`:""}</div>`:""}
-                ${K==="CANCELLED"&&(Z.cancelled_by||Z.cancel_reason||Z.refund_requested_at)?`<div class="text-[10px] text-slate-300 truncate">${U("historyCancelledByPrefix")} <strong>${k(String(Z.cancelled_by||"").toUpperCase()==="ADMIN"?U("actorAdmin"):String(Z.cancelled_by||"").toUpperCase()==="BUYER"?U("actorBuyer"):"-")}</strong>${Z.cancel_reason?` • ${k(Z.cancel_reason)}`:""}${Z.refund_requested_at?` <span class="text-emerald-300">• ${U("historyRefundLoggedShort")}</span>`:""}</div>`:""}
+                ${K==="FAILED"&&Z.failure_reason?`<div class="text-[10px] text-red-400 font-mono leading-snug break-words">${k(Z.failure_reason)}</div>`:""}
+                ${K==="REFUNDED"?`<div class="text-[10px] text-emerald-300 leading-snug break-words">${U("historyRefundedWord")}${Z.refunded_at?` • ${k(new Date(Z.refunded_at).toLocaleString(X1(),{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}))}`:""}${Z.refund_note?` • ${k(Z.refund_note)}`:""}</div>`:""}
+                ${K==="CANCELLED"&&(Z.cancelled_by||Z.cancel_reason||Z.refund_requested_at)?`<div class="text-[10px] text-slate-300 leading-snug break-words">${U("historyCancelledByPrefix")} <strong>${k(String(Z.cancelled_by||"").toUpperCase()==="ADMIN"?U("actorAdmin"):String(Z.cancelled_by||"").toUpperCase()==="BUYER"?U("actorBuyer"):"-")}</strong>${Z.cancel_reason?` • ${k(Z.cancel_reason)}`:""}${Z.refund_requested_at?` <span class="text-emerald-300">• ${U("historyRefundLoggedShort")}</span>`:""}</div>`:""}
               </div>
               ${N}
             </div>

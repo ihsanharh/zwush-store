@@ -110,7 +110,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261227c" />
+  <link rel="stylesheet" href="./tailwind.min.css?v=20261227d" />
   <script>
     (function () {
       try {
@@ -277,7 +277,7 @@
       <div class="px-3.5 py-2 text-xs flex items-center justify-between gap-2.5">
         <div class="flex items-center gap-2 min-w-0">
           <span id="activeOrderBarDot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
-          <span id="activeOrderBarText" class="truncate text-slate-200 font-medium">-</span>
+          <span id="activeOrderBarText" class="line-clamp-2 leading-snug text-slate-200 font-medium">-</span>
         </div>
         <button
           id="activeOrderBarOpenBtn"
@@ -295,7 +295,7 @@
       <div class="px-3.5 py-2 text-xs flex items-center justify-between gap-2.5">
         <div class="flex items-center gap-2 min-w-0">
           <span id="voucherPrefillBarDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-          <span id="voucherPrefillBarText" class="truncate font-semibold">-</span>
+          <span id="voucherPrefillBarText" class="line-clamp-2 leading-snug font-semibold">-</span>
         </div>
         <button
           id="voucherPrefillDismissBtn"
@@ -361,9 +361,9 @@
               </p>
 
               <!-- Live Order Feed Ticker -->
-              <div id="liveOrderFeedWrap" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs max-w-full">
-                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold shrink-0">LIVE</span>
-                <span id="liveOrderFeedText" class="truncate">Memuat transaksi terbaru...</span>
+              <div id="liveOrderFeedWrap" class="inline-flex items-start sm:items-center gap-2 px-3 py-1.5 rounded-xl border text-xs max-w-full">
+                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold shrink-0 mt-0.5 sm:mt-0">LIVE</span>
+                <span id="liveOrderFeedText" class="leading-snug break-words">Memuat transaksi terbaru...</span>
               </div>
 
               <!-- Action Buttons -->
@@ -449,24 +449,24 @@
             <div class="zwush-hero-stat-tile">
               <span class="zwush-hero-stat-icon bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">✓</span>
               <div class="min-w-0">
-                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider">Transaksi Sukses</div>
-                <span id="heroCompletedCount" class="font-mono text-xs sm:text-sm font-extrabold text-emerald-400 block truncate">Memuat...</span>
+                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider leading-tight">Transaksi Sukses</div>
+                <span id="heroCompletedCount" class="font-mono text-xs sm:text-sm font-extrabold text-emerald-400 block leading-snug">Memuat...</span>
               </div>
             </div>
 
             <div class="zwush-hero-stat-tile">
               <span class="zwush-hero-stat-icon bg-sky-500/15 border border-sky-500/30 text-sky-400">★</span>
               <div class="min-w-0">
-                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider">Total Gift Token</div>
-                <span id="heroTokensCount" class="font-mono text-xs sm:text-sm font-extrabold text-sky-400 block truncate">Memuat...</span>
+                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider leading-tight">Total Gift Token</div>
+                <span id="heroTokensCount" class="font-mono text-xs sm:text-sm font-extrabold text-sky-400 block leading-snug">Memuat...</span>
               </div>
             </div>
 
             <div class="zwush-hero-stat-tile">
               <span class="zwush-hero-stat-icon bg-amber-500/15 border border-amber-500/30 text-amber-400">⚡</span>
               <div class="min-w-0">
-                <span id="heroEstDeliveryLabel" class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider block truncate">Estimasi Pengiriman:</span>
-                <span id="heroAvgDelivery" class="zwush-hero-stat-val-main font-mono text-xs sm:text-sm font-extrabold block truncate">Memuat...</span>
+                <span id="heroEstDeliveryLabel" class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider block leading-tight">Estimasi Pengiriman:</span>
+                <span id="heroAvgDelivery" class="zwush-hero-stat-val-main font-mono text-xs sm:text-sm font-extrabold block leading-snug">Memuat...</span>
               </div>
             </div>
           </div>
@@ -811,8 +811,8 @@
             class="w-full p-3 rounded-xl bg-[#050D1E] border border-[#15284D] hover:border-[#2D8CFF] flex items-center justify-between gap-3 text-left transition-colors"
           >
             <div class="min-w-0">
-              <div id="modalSelectedItemName" class="font-extrabold text-sm text-white truncate">-</div>
-              <div id="modalSelectedItemMeta" class="text-[11px] text-slate-400 truncate">-</div>
+              <div id="modalSelectedItemName" class="font-extrabold text-sm text-white leading-snug break-words">-</div>
+              <div id="modalSelectedItemMeta" class="text-[11px] text-slate-400 leading-snug">-</div>
             </div>
             <span id="modalPickerChangeText" class="px-2.5 py-1 rounded-lg bg-[#14274E] text-sky-300 font-bold text-[11px] shrink-0">Ganti</span>
           </button>
@@ -1005,13 +1005,13 @@
           </div>
 
           <div class="zwush-status-summary-box rounded-xl bg-[#050D1E]/90 border border-[#15284D] p-3 space-y-1.5 text-xs text-left">
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
               <span class="text-slate-400 shrink-0">Item</span>
-              <span id="qrisPaidItemName" class="font-bold text-sky-300 text-right truncate">-</span>
+              <span id="qrisPaidItemName" class="font-bold text-sky-300 text-right leading-snug break-words">-</span>
             </div>
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
               <span class="text-slate-400 shrink-0">Gamertag</span>
-              <span id="qrisPaidTargetGt" class="font-mono font-bold text-white text-right truncate">-</span>
+              <span id="qrisPaidTargetGt" class="font-mono font-bold text-white text-right leading-snug break-words">-</span>
             </div>
             <div class="flex items-center justify-between gap-3 pt-1 border-t border-[#15284D]/70">
               <span id="qrisPaidTotalLabel" class="text-slate-400 shrink-0">Total QRIS</span>
@@ -1054,13 +1054,13 @@
           </div>
 
           <div class="zwush-status-summary-box rounded-xl bg-[#050D1E]/90 border border-[#15284D] p-3 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
               <span class="text-slate-400 shrink-0">Item</span>
-              <span id="qrisFailedItemName" class="font-bold text-sky-300 text-right truncate">-</span>
+              <span id="qrisFailedItemName" class="font-bold text-sky-300 text-right leading-snug break-words">-</span>
             </div>
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
               <span class="text-slate-400 shrink-0">Gamertag</span>
-              <span id="qrisFailedGamertag" class="font-mono font-bold text-white text-right truncate">-</span>
+              <span id="qrisFailedGamertag" class="font-mono font-bold text-white text-right leading-snug break-words">-</span>
             </div>
             <div class="flex items-center justify-between gap-3 pt-1 border-t border-[#15284D]/70">
               <span id="qrisFailedTotalLabel" class="text-slate-400 shrink-0">Total QRIS</span>
@@ -1300,13 +1300,13 @@
           <div id="qrisExpiredTitle" class="text-sm font-extrabold text-slate-200">Pesanan Kadaluarsa / Dibatalkan</div>
           <p id="qrisExpiredDesc" class="text-xs text-slate-400">Waktu pembayaran telah habis atau pesanan dibatalkan.</p>
           <div id="qrisCancelledDetailBox" class="hidden zwush-status-summary-box rounded-xl bg-[#0C1A35] border border-[#15284D] p-3 space-y-1.5 text-xs text-left">
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
               <span class="text-slate-400 shrink-0">Item</span>
-              <span id="qrisCancelledItemName" class="font-bold text-sky-300 text-right truncate">-</span>
+              <span id="qrisCancelledItemName" class="font-bold text-sky-300 text-right leading-snug break-words">-</span>
             </div>
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
               <span class="text-slate-400 shrink-0">Gamertag</span>
-              <span id="qrisCancelledGamertag" class="font-mono font-bold text-white text-right truncate">-</span>
+              <span id="qrisCancelledGamertag" class="font-mono font-bold text-white text-right leading-snug break-words">-</span>
             </div>
             <div class="flex items-center justify-between gap-3">
               <span id="qrisCancelledTotalLabel" class="text-slate-400 shrink-0">Total QRIS</span>
@@ -1622,8 +1622,8 @@
         <div class="p-3.5 rounded-xl bg-[#050D1E] border border-[#15284D] space-y-2">
           <div id="gtConfirmTargetLabel" class="text-[11px] font-bold text-slate-400">Target Gamertag Bedrock</div>
           <div id="gtConfirmGamertagValue" class="font-mono text-base font-black text-white break-all">-</div>
-          <div class="pt-2 border-t border-[#15284D] flex items-center justify-between gap-2 text-xs">
-            <span id="gtConfirmItemName" class="text-slate-300 font-semibold truncate">-</span>
+          <div class="pt-2 border-t border-[#15284D] flex items-start justify-between gap-2 text-xs">
+            <span id="gtConfirmItemName" class="text-slate-300 font-semibold leading-snug break-words">-</span>
             <span id="gtConfirmTotalValue" class="font-mono font-extrabold text-emerald-400 shrink-0">-</span>
           </div>
         </div>
@@ -1745,6 +1745,6 @@
   </div>
 
   <script defer src="./i18n.js?v=20261227b"></script>
-  <script defer src="./app.js?v=20261227j"></script>
+  <script defer src="./app.js?v=20261227k"></script>
 </body>
 </html>

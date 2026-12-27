@@ -2653,12 +2653,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 ${artworkHtml}
               </div>
 
-              <h3 class="font-extrabold text-xs text-white leading-tight mt-2 truncate" title="${escapeHtml(cardTitle)}">${escapeHtml(cardTitle)}</h3>
+              <h3 class="line-clamp-2 min-h-[2rem] font-extrabold text-xs text-white leading-tight mt-2" title="${escapeHtml(cardTitle)}">${escapeHtml(cardTitle)}</h3>
 
               <div class="mt-1 space-y-0.5 min-w-0">
-                <div class="font-mono text-[10px] text-slate-400 line-through leading-none truncate">${officialFormatted}</div>
-                <div class="flex items-center gap-1 min-w-0">
-                  <div class="font-mono text-[13px] font-black text-emerald-400 leading-tight truncate">${activePriceFormatted}</div>
+                <div class="font-mono text-[10px] text-slate-400 line-through leading-tight">${officialFormatted}</div>
+                <div class="flex flex-wrap items-center gap-1 min-w-0">
+                  <div class="font-mono text-[13px] font-black text-emerald-400 leading-tight">${activePriceFormatted}</div>
                   ${
                     hasVoucherDiscount
                       ? `<span class="zwush-card-voucher-pill" title="${escapeHtml(activeCatalogVoucher.code)}">${escapeHtml(activeCatalogVoucher.code)}</span>`
@@ -2863,20 +2863,22 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
             <div class="min-w-0 space-y-1">
               <h3 class="line-clamp-2 min-h-[2.4rem] sm:min-h-[2.6rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(cardTitle)}</h3>
-              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.coins)}${
-                item.soldCount > 0
-                  ? ` • <span class="text-slate-300 font-semibold">${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
-                  : ""
-              }</div>
+              <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10.5px] sm:text-[11px] text-slate-400 leading-snug">
+                <span>${escapeHtml(item.coins)}</span>${
+                  item.soldCount > 0
+                    ? `<span class="text-slate-300 font-semibold">• ${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
+                    : ""
+                }
+              </div>
             </div>
 
             <div class="pt-2.5 border-t border-[#15284D] space-y-2.5">
               <div class="min-w-0 space-y-1">
                 ${
                   strikeFormatted
-                    ? `<div class="flex items-center gap-1.5 min-w-0">
+                    ? `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                         ${savePct > 0 ? `<span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>` : ""}
-                        <span class="font-mono text-[11px] text-slate-500 line-through truncate">${strikeFormatted}</span>
+                        <span class="font-mono text-[11px] text-slate-500 line-through">${strikeFormatted}</span>
                         ${savePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>` : ""}
                       </div>`
                     : ""
@@ -2884,12 +2886,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 ${
                   hasHiveEventSale
                     ? `<div class="flex items-center gap-1 min-w-0">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-none truncate max-w-full" title="${escapeHtml(ip.hiveEventName || "Hive Event Sale")}">⚡ ${escapeHtml(ip.hiveEventName || "Hive Event")} -${ip.hiveEventDiscountPercent}%</span>
+                        <span class="inline-flex flex-wrap items-center gap-x-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-tight max-w-full" title="${escapeHtml(ip.hiveEventName || "Hive Event Sale")}"><span>⚡ ${escapeHtml(ip.hiveEventName || "Hive Event")}</span><span class="shrink-0">-${ip.hiveEventDiscountPercent}%</span></span>
                       </div>`
                     : ""
                 }
                 <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 truncate">${activePriceFormatted}</div>
+                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight">${activePriceFormatted}</div>
                   ${
                     hasVoucherDiscount
                       ? `<span class="zwush-card-voucher-pill" title="${escapeHtml(activeCatalogVoucher.code)}">${escapeHtml(activeCatalogVoucher.code)}</span>`
@@ -5641,14 +5643,14 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
           const prevGts = Array.isArray(ord.previous_gamertags) ? ord.previous_gamertags : [];
 
           return `
-            <div class="p-3.5 rounded-xl bg-[#050D1E] border border-[#15284D] flex items-center justify-between gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#050D1E] border border-[#15284D] flex items-start justify-between gap-3 text-xs">
               <div class="min-w-0 space-y-0.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-mono font-bold text-white">${escapeHtml(ord.order_id)}</span>
                   <span class="px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold ${meta.cls}">${escapeHtml(meta.label)}</span>
                   <span class="px-1.5 py-0.5 rounded bg-[#0C1A35] border border-[#15284D] font-mono text-[10px] text-slate-300">${escapeHtml(platformChip)}</span>
                 </div>
-                <div class="font-bold text-slate-200 truncate pt-0.5">${escapeHtml(ord.item_name)}</div>
+                <div class="font-bold text-slate-200 leading-snug break-words pt-0.5">${escapeHtml(ord.item_name)}</div>
                 <div class="text-[11px] text-slate-400">
                   <span class="font-mono text-sky-300">${escapeHtml(ord.gamertag || "-")}</span>${
                     prevGts.length > 0
@@ -5659,10 +5661,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                   }</span>
                 </div>
                 ${dateLabel ? `<div class="text-[10px] text-slate-500 font-mono">${escapeHtml(dateLabel)}</div>` : ""}
-                ${status === "FAILED" && ord.failure_reason ? `<div class="text-[10px] text-red-400 font-mono truncate">${escapeHtml(ord.failure_reason)}</div>` : ""}
+                ${status === "FAILED" && ord.failure_reason ? `<div class="text-[10px] text-red-400 font-mono leading-snug break-words">${escapeHtml(ord.failure_reason)}</div>` : ""}
                 ${
                   status === "REFUNDED"
-                    ? `<div class="text-[10px] text-emerald-300 truncate">${tr("historyRefundedWord")}${
+                    ? `<div class="text-[10px] text-emerald-300 leading-snug break-words">${tr("historyRefundedWord")}${
                         ord.refunded_at
                           ? ` • ${escapeHtml(
                               new Date(ord.refunded_at).toLocaleString(getActiveLocale(), {
@@ -5678,7 +5680,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 }
                 ${
                   status === "CANCELLED" && (ord.cancelled_by || ord.cancel_reason || ord.refund_requested_at)
-                    ? `<div class="text-[10px] text-slate-300 truncate">${tr("historyCancelledByPrefix")} <strong>${escapeHtml(
+                    ? `<div class="text-[10px] text-slate-300 leading-snug break-words">${tr("historyCancelledByPrefix")} <strong>${escapeHtml(
                         String(ord.cancelled_by || "").toUpperCase() === "ADMIN"
                           ? tr("actorAdmin")
                           : String(ord.cancelled_by || "").toUpperCase() === "BUYER"
