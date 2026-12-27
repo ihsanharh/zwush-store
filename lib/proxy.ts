@@ -74,7 +74,6 @@ export function isAllowedProxyRoute(method: string, pathname: string): boolean {
     if (method === "GET" && pathname === "/api/theme/config") return true;
     if (method === "GET" && (pathname === "/api/catalog" || pathname === "/api/catalog/minecoins")) return true;
     if (method === "GET" && pathname === "/api/banners") return true;
-    if (method === "GET" && (pathname === "/api/featured" || pathname === "/api/featured/image")) return true;
     if (
         method === "GET" &&
         (pathname === "/api/pricing/config" ||
@@ -149,8 +148,7 @@ export function getApiCachePolicy(
     }
     if (
         /^\/api\/banners\/[^/]+\/image$/.test(pathname) ||
-        /^\/api\/catalog\/(items|minecoins)\/[^/]+\/image$/.test(pathname) ||
-        pathname === "/api/featured/image"
+        /^\/api\/catalog\/(items|minecoins)\/[^/]+\/image$/.test(pathname)
     ) {
         return {
             clientHeader: "public, max-age=300, stale-while-revalidate=600",
@@ -175,7 +173,6 @@ export function getApiCachePolicy(
     if (
         pathname === "/api/catalog" ||
         pathname === "/api/banners" ||
-        pathname === "/api/featured" ||
         pathname === "/api/pricing/config" ||
         pathname === "/api/pricing/minecoins" ||
         pathname === "/api/pricing/rates"

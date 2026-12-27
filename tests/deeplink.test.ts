@@ -72,18 +72,20 @@ describe("zwush-web URL query deep-link helpers (src/app/deeplink.js)", () => {
   });
 });
 
-describe("zwush-web BFF proxy featured endpoints (lib/proxy.ts)", () => {
-  it("allows GET /api/featured and /api/featured/image with edge cache policies", () => {
-    expect(isAllowedProxyRoute("GET", "/api/featured")).toBe(true);
-    expect(isAllowedProxyRoute("GET", "/api/featured/image")).toBe(true);
+describe("zwush-web BFF proxy endpoints (lib/proxy.ts)", () => {
+  it("blocks removed /api/featured routes and allows /api/banners and /api/catalog with edge cache policies", () => {
+    expect(isAllowedProxyRoute("GET", "/api/featured")).toBe(false);
+    expect(isAllowedProxyRoute("GET", "/api/featured/image")).toBe(false);
     expect(isAllowedProxyRoute("PUT", "/api/featured")).toBe(false);
     expect(isAllowedProxyRoute("PATCH", "/api/featured/toggle")).toBe(false);
 
-    const featuredPolicy = getApiCachePolicy("GET", "/api/featured");
-    expect(featuredPolicy.edgeCacheable).toBe(true);
-    expect(featuredPolicy.clientHeader).toBe("no-cache");
+    expect(isAllowedProxyRoute("GET", "/api/banners")).toBe(true);
+    expect(isAllowedProxyRoute("GET", "/api/banners/b_123/image")).toBe(true);
+    const bannersPolicy = getApiCachePolicy("GET", "/api/banners");
+    expect(bannersPolicy.edgeCacheable).toBe(true);
+    expect(bannersPolicy.clientHeader).toBe("no-cache");
 
-    const imagePolicy = getApiCachePolicy("GET", "/api/featured/image");
+    const imagePolicy = getApiCachePolicy("GET", "/api/banners/b_123/image");
     expect(imagePolicy.edgeCacheable).toBe(true);
     expect(imagePolicy.edgeHeader).toContain("s-maxage=600");
 

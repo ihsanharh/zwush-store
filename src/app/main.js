@@ -456,9 +456,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       }
       slot.innerHTML = `
         <img
-          src="./assets/zwushstore.svg"
+          src="./assets/zwushstore.png?v=20261227"
           alt="Zwush Store Logo"
-          onerror="this.onerror=null;this.src='./assets/zwushstore.png';"
         />
       `;
     });
@@ -611,7 +610,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     section.addEventListener("mouseleave", startPromoAutoAdvance);
   }
 
+  let promoBannerSeq = 0;
+
   async function fetchPromoBanners() {
+    const reqSeq = ++promoBannerSeq;
     const reqCurrency = encodeURIComponent(activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR");
     let resolved = [];
     try {
@@ -624,6 +626,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       }
     } catch {}
 
+    if (reqSeq !== promoBannerSeq) return;
     promoBanners = resolved;
     if (activePromoIndex >= promoBanners.length) {
       activePromoIndex = 0;
@@ -737,16 +740,28 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     section.classList.remove("hidden");
     bindPromoCarouselGestures();
 
+    const activeCur = String(activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR").toUpperCase();
     track.innerHTML = promoBanners
       .map((b, idx) => {
+        const matchedCatalogItem = b.item
+          ? catalogItems.find((ci) => ci.name.toLowerCase() === String(b.item.name || "").toLowerCase()) || null
+          : null;
+        const catalogHasCurrentCurrency =
+          matchedCatalogItem &&
+          matchedCatalogItem.pricing &&
+          String(matchedCatalogItem.pricing.currency || "").toUpperCase() === activeCur;
+        const bannerPricing =
+          b.item && b.item.pricing && String(b.item.pricing.currency || "").toUpperCase() === activeCur
+            ? b.item.pricing
+            : null;
         const linkedItem = b.item
-          ? (catalogItems.find((ci) => ci.name.toLowerCase() === String(b.item.name || "").toLowerCase()) || {
-              id: b.item.id,
-              name: b.item.name,
-              price: Number(b.item.rupiahPrice) || 0,
-              pricing: b.item.pricing || null,
-              coins: `${b.item.minecoins || 0} Minecoins`,
-            })
+          ? {
+              id: matchedCatalogItem?.id || b.item.id,
+              name: matchedCatalogItem?.name || b.item.name,
+              price: Number(b.item.rupiahPrice ?? matchedCatalogItem?.price) || 0,
+              pricing: bannerPricing || (catalogHasCurrentCurrency ? matchedCatalogItem.pricing : b.item.pricing || matchedCatalogItem?.pricing || null),
+              coins: matchedCatalogItem?.coins || `${Number(b.item.minecoins || 0).toLocaleString(getActiveLocale())} Minecoins`,
+            }
           : null;
 
         let priceBlockHtml = "";
@@ -978,6 +993,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
           updateDynamicCatalogCounts();
           renderComparisonTable();
           renderCatalog();
+          renderPromoCarousel();
         }
       } catch {}
     }
@@ -2185,7 +2201,15 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       }
       const dType = String(activeCatalogVoucher.discountType || "").toUpperCase();
       const dVal = Number(activeCatalogVoucher.discountValue) || 0;
-      const discountLabel = dType === "PERCENT" ? `-${dVal}%` : `-${formatIdrExact(dVal)}`;
+      const vCur = String(activeCatalogVoucher.currency || loadedCatalogCurrency || activeRegion?.currency || "IDR").toUpperCase();
+      const flatDisplay =
+        typeof activeCatalogVoucher.discountDisplay === "number" && activeCatalogVoucher.discountDisplay > 0
+          ? activeCatalogVoucher.discountDisplay
+          : catalogItems[0]?.pricing?.voucherDiscountDisplay || dVal;
+      const discountLabel =
+        dType === "PERCENT"
+          ? `-${dVal}%`
+          : `-${vCur === "IDR" ? formatIdrExact(dVal) : formatServerMoney(flatDisplay, vCur)}`;
       textEl.textContent = tr("catalogVoucherActive", {
         code: activeCatalogVoucher.code,
         discount: discountLabel,
@@ -2332,35 +2356,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
 
     if (dl.featured) {
-      if (dl.featured.toLowerCase() === "banner" && promoBanners.length > 0) {
-        return highlightPromoBanner("1");
-      }
-
-      const reqCurrency = encodeURIComponent(
-        activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR"
-      );
-      try {
-        const res = await fetch(`/api/featured?currency=${reqCurrency}`, {
-          signal: AbortSignal.timeout(5000),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const feat = data?.featured;
-          if (feat && feat.enabled && feat.available && feat.itemName) {
-            const featItem =
-              findCatalogItemByQuery(catalogItems, feat.itemName) ||
-              (feat.item?.id ? findCatalogItemByQuery(catalogItems, feat.item.id) : null);
-            if (featItem) {
-              return highlightCatalogItem(featItem, { openCheckout: dl.openCheckout });
-            }
-          }
-        }
-      } catch {}
-
       if (promoBanners.length > 0) {
-        return highlightPromoBanner(dl.featured);
+        return highlightPromoBanner(dl.featured.toLowerCase() === "banner" ? "1" : dl.featured);
       }
-
       const fallbackItem = catalogItems.find((i) => i.popular) || catalogItems[0] || null;
       if (fallbackItem) {
         return highlightCatalogItem(fallbackItem, { openCheckout: dl.openCheckout });
@@ -2866,19 +2864,20 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
 
     if (appliedVoucher && voucherDiscountIdr > 0) {
+      const formattedVoucherDiscount = formatServerMoney(
+        cur === "IDR" ? voucherDiscountIdr : voucherDiscountDisplay,
+        cur
+      );
       if (clearBtn) clearBtn.classList.remove("hidden");
       if (activeBanner) {
         activeBanner.classList.remove("hidden");
-        document.getElementById("activeVoucherLabel").textContent = `${appliedVoucher.code} (-${formatIdrExact(voucherDiscountIdr)})`;
+        document.getElementById("activeVoucherLabel").textContent = `${appliedVoucher.code} (-${formattedVoucherDiscount})`;
       }
       if (discountRow) {
         discountRow.classList.remove("hidden");
         discountRow.classList.add("flex");
         document.getElementById("summaryDiscountLabel").textContent = `Voucher (${appliedVoucher.code})`;
-        document.getElementById("summaryDiscountValue").textContent = `- ${formatServerMoney(
-          cur === "IDR" ? voucherDiscountIdr : voucherDiscountDisplay,
-          cur
-        )}`;
+        document.getElementById("summaryDiscountValue").textContent = `- ${formattedVoucherDiscount}`;
       }
     } else {
       if (clearBtn) clearBtn.classList.add("hidden");
