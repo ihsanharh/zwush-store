@@ -30,9 +30,9 @@
   <meta name="twitter:image" content="https://zwush.store/assets/og-preview.png?v=2" />
   <meta name="twitter:image:alt" content="Zwush Store — Beli Rank & Kosmetik The Hive Minecraft Bedrock Otomatis 24/7 via QRIS" />
   <meta name="color-scheme" content="dark light" />
-  <meta name="theme-color" content="#050D1E" />
-  <meta name="msapplication-navbutton-color" content="#050D1E" />
-  <meta name="msapplication-TileColor" content="#050D1E" />
+  <meta name="theme-color" content="#111318" />
+  <meta name="msapplication-navbutton-color" content="#111318" />
+  <meta name="msapplication-TileColor" content="#111318" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -110,7 +110,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261217b" />
+  <link rel="stylesheet" href="./tailwind.min.css?v=20261227a" />
   <script>
     (function () {
       try {
@@ -121,7 +121,7 @@
         document.documentElement.dataset.themePref = pref;
         document.documentElement.dataset.theme = resolved;
         document.documentElement.style.colorScheme = resolved;
-        var chromeColor = resolved === "light" ? "#F4F7FC" : "#050D1E";
+        var chromeColor = resolved === "light" ? "#F5F6F8" : "#111318";
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", chromeColor);
         var navMeta = document.querySelector('meta[name="msapplication-navbutton-color"]');
@@ -131,9 +131,10 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261217b" />
+  <link rel="stylesheet" href="./styles.css?v=20261227a" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
+  <canvas id="zwushSeasonalCanvas" aria-hidden="true"></canvas>
   <a href="#main-content" class="zwush-skip-link">Skip to main content</a>
 
   <!-- Mixed Ambient Gaming Backdrop -->
@@ -334,88 +335,158 @@
   <!-- ===================================================================== -->
   <!-- 2. HERO SECTION                                                       -->
   <!-- ===================================================================== -->
-  <section id="top" class="pt-10 pb-8 sm:pt-14 sm:pb-10 px-4 sm:px-6">
-    <div class="max-w-6xl mx-auto">
-      <div class="rounded-3xl bg-[#0C1A35]/85 border border-[#15284D] p-6 sm:p-10 shadow-2xl backdrop-blur-sm">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <!-- Left Copy -->
-          <div class="lg:col-span-7 space-y-5">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#061638] border border-[#254B8C] text-xs font-semibold text-sky-300">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span id="heroBadgeText">Official The Hive In-Game Gifting • Otomatis 24/7</span>
+  <section id="top" class="pt-7 pb-4 sm:pt-10 sm:pb-6 px-4 sm:px-6">
+    <div class="max-w-6xl mx-auto space-y-5">
+      <div class="zwush-hero-shell">
+        <div class="zwush-hero-sky p-6 sm:p-10">
+          <!-- Lightweight Seasonal Hero Top Decorations (Fairy lights / Sunrays / Cobwebs) -->
+          <div id="zwushHeroTopDecor" aria-hidden="true"></div>
+
+          <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <!-- Left Copy -->
+            <div class="lg:col-span-7 space-y-4">
+              <!-- Clean borderless eyebrow -->
+              <div class="zwush-hero-eyebrow inline-flex items-center gap-2 text-xs font-bold tracking-wide">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span id="zwushEventSym" class="hidden"></span>
+                <span id="heroBadgeText">Official The Hive In-Game Gifting • Otomatis 24/7</span>
+              </div>
+
+              <h1 id="heroTitle" class="text-2xl sm:text-4xl lg:text-[2.6rem] font-black tracking-tight leading-[1.13]">
+                Beli Rank &amp; Kosmetik The Hive <span class="text-[#2D8CFF]">Jauh Lebih Hemat &amp; Murah</span>
+              </h1>
+
+              <p id="heroSubtitle" class="text-sm sm:text-base leading-relaxed max-w-2xl">
+                Nggak perlu repot beli Minecoins sendiri atau bayar lebih mahal di store dalam game. Cukup masukkan Gamertag Minecraft Bedrock kamu, bayar lewat QRIS, dan item resmi The Hive langsung dikirim otomatis ke akunmu dalam hitungan menit.
+              </p>
+
+              <!-- Live Order Feed Ticker -->
+              <div id="liveOrderFeedWrap" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs max-w-full">
+                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold shrink-0">LIVE</span>
+                <span id="liveOrderFeedText" class="truncate">Memuat transaksi terbaru...</span>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <a href="#katalog" id="heroPrimaryBtn" class="zwush-vx-btn-cta px-5 py-3 rounded-xl bg-[#16A34A] hover:bg-emerald-500 text-white font-extrabold text-sm transition-all">
+                  Pilih Item di Katalog →
+                </a>
+                <a href="#perbandingan" id="heroSecondaryBtn" class="px-4 py-3 rounded-xl border font-bold text-sm transition-colors">
+                  Lihat Selisih Harga
+                </a>
+              </div>
             </div>
 
-            <h1 id="heroTitle" class="text-2xl sm:text-4xl lg:text-[2.6rem] font-black tracking-tight text-white leading-[1.15]">
-              Beli Rank &amp; Kosmetik The Hive <span class="text-[#2D8CFF]">Jauh Lebih Hemat &amp; Murah</span>
-            </h1>
+            <!-- Right Voxel Diorama Scene -->
+            <div class="lg:col-span-5 flex justify-center">
+              <div class="w-full max-w-md">
+                <svg viewBox="0 0 420 270" class="zwush-hero-svg w-full h-auto drop-shadow-xl" fill="none" aria-label="Ilustrasi Voxel The Hive dan Minecoins">
+                  <!-- Dynamic Seasonal Sky Backdrop Props (Sun / Moon & Bats / Winter Stars) -->
+                  <g id="zwushDioramaSkyProps"></g>
 
-            <p id="heroSubtitle" class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              Nggak perlu repot beli Minecoins sendiri atau bayar lebih mahal di store dalam game. Cukup masukkan Gamertag Minecraft Bedrock kamu, bayar lewat QRIS, dan item resmi The Hive langsung dikirim otomatis ke akunmu dalam hitungan menit.
-            </p>
+                  <!-- Soft Voxel Clouds -->
+                  <rect x="24" y="24" width="66" height="14" fill="currentColor" opacity="0.10"/>
+                  <rect x="38" y="16" width="36" height="8" fill="currentColor" opacity="0.10"/>
+                  <rect x="306" y="34" width="74" height="14" fill="currentColor" opacity="0.09"/>
+                  <rect x="322" y="26" width="38" height="8" fill="currentColor" opacity="0.09"/>
 
-            <!-- Live Feed Ticker -->
-            <div id="liveOrderFeedWrap" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#050D1E] border border-[#15284D] text-xs text-slate-300 max-w-full">
-              <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono text-[10px] font-bold shrink-0">LIVE</span>
-              <span id="liveOrderFeedText" class="truncate">Memuat transaksi terbaru...</span>
-            </div>
+                  <!-- Left Floating Island + Glowing Minecoin -->
+                  <g class="zwush-bob-unit">
+                    <rect x="34" y="128" width="96" height="14" fill="var(--ev-ground-top)" stroke="#0F172A" stroke-width="3"/>
+                    <rect x="42" y="142" width="80" height="22" fill="var(--ev-ground-mid)" stroke="#0F172A" stroke-width="3"/>
+                    <rect x="58" y="164" width="48" height="14" fill="var(--ev-ground-bot)" stroke="#0F172A" stroke-width="3"/>
+                    <rect x="54" y="64" width="56" height="56" rx="6" fill="#FECD35" stroke="#0F172A" stroke-width="4"/>
+                    <rect x="61" y="71" width="42" height="42" rx="3" fill="#F59E0B"/>
+                    <path d="M70 104V80h7l5 10 5-10h7v24h-6V90l-6 11-6-11v14h-6z" fill="#FFFBEB"/>
+                    <rect x="60" y="68" width="16" height="5" fill="#FEF9C3" opacity="0.8"/>
+                  </g>
 
-            <!-- Action Buttons -->
-            <div class="flex flex-wrap items-center gap-3 pt-1">
-              <a href="#katalog" id="heroPrimaryBtn" class="px-5 py-3 rounded-xl bg-[#16A34A] hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/50 transition-all">
-                Pilih Item di Katalog →
-              </a>
-              <a href="#perbandingan" id="heroSecondaryBtn" class="px-4 py-3 rounded-xl bg-[#050D1E] hover:bg-[#14274E] border border-[#254B8C] text-slate-200 font-bold text-sm transition-colors">
-                Lihat Selisih Harga
-              </a>
+                  <!-- Center Floating Island + Zwush Gift Box -->
+                  <rect x="136" y="176" width="168" height="18" fill="var(--ev-ground-top)" stroke="#0F172A" stroke-width="4"/>
+                  <rect x="148" y="194" width="144" height="30" fill="var(--ev-ground-mid)" stroke="#0F172A" stroke-width="4"/>
+                  <rect x="170" y="224" width="100" height="20" fill="var(--ev-ground-bot)" stroke="#0F172A" stroke-width="4"/>
+
+                  <rect x="164" y="114" width="82" height="62" fill="#2D8CFF" stroke="#0F172A" stroke-width="4"/>
+                  <rect x="158" y="102" width="94" height="16" fill="#60A5FA" stroke="#0F172A" stroke-width="4"/>
+                  <rect x="197" y="102" width="16" height="74" fill="#FECD35"/>
+                  <rect x="197" y="102" width="16" height="74" stroke="#0F172A" stroke-width="2.5"/>
+                  <rect x="180" y="86" width="20" height="16" fill="#FECD35" stroke="#0F172A" stroke-width="3.5"/>
+                  <rect x="210" y="86" width="20" height="16" fill="#FECD35" stroke="#0F172A" stroke-width="3.5"/>
+
+                  <!-- Dynamic Seasonal Island Props (Christmas Tree + Snow / Palm Tree / Jack-o'-Lantern) -->
+                  <g id="zwushDioramaIslandProps"></g>
+
+                  <!-- Hovering Cubee with Dynamic Seasonal Accessory -->
+                  <g class="zwush-bob-unit" style="animation-delay: -1.4s;">
+                    <rect x="288" y="72" width="18" height="10" rx="2" fill="#E0F2FE" stroke="#0F172A" stroke-width="3"/>
+                    <rect x="312" y="72" width="18" height="10" rx="2" fill="#BAE6FD" stroke="#0F172A" stroke-width="3"/>
+                    <rect x="274" y="82" width="66" height="56" rx="6" fill="#FECD35" stroke="#0F172A" stroke-width="4"/>
+                    <rect x="314" y="84" width="10" height="52" fill="#18181B"/>
+                    <rect x="328" y="84" width="10" height="52" fill="#18181B"/>
+                    <rect x="282" y="102" width="8" height="10" fill="#0F172A"/>
+                    <rect x="284" y="104" width="3" height="3" fill="#FFF"/>
+                    <rect x="298" y="102" width="8" height="10" fill="#0F172A"/>
+                    <rect x="300" y="104" width="3" height="3" fill="#FFF"/>
+                    <g id="zwushCubeeProp"></g>
+                  </g>
+
+                  <!-- Rank Floating Tags -->
+                  <g transform="translate(262, 152)">
+                    <rect width="78" height="22" rx="4" fill="#9333EA" stroke="#0F172A" stroke-width="2.5"/>
+                    <text x="39" y="15" text-anchor="middle" fill="#FECD35" font-family="monospace" font-size="11" font-weight="900">[U] HIVE</text>
+                  </g>
+                  <g transform="translate(116, 78)">
+                    <rect width="64" height="22" rx="4" fill="#A4D037" stroke="#0F172A" stroke-width="2.5"/>
+                    <text x="32" y="15" text-anchor="middle" fill="#111827" font-family="monospace" font-size="11" font-weight="900">[+] HIVE+</text>
+                  </g>
+                </svg>
+              </div>
             </div>
           </div>
 
-          <!-- Right Highlight Card -->
-          <div class="lg:col-span-5">
-            <div class="rounded-2xl bg-[#050D1E] border border-[#15284D] p-5 space-y-4">
-              <div class="border-b border-[#15284D] pb-3 space-y-2">
-                <span id="heroWhyHeading" class="text-xs font-mono font-bold uppercase tracking-wider text-sky-400 block">Kenapa Beli di Zwush Store?</span>
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="px-2.5 py-1.5 rounded-lg bg-[#0C1A35] border border-[#15284D]">
-                    <span id="heroCompletedCount" class="text-xs font-mono text-emerald-400 font-bold block">Memuat...</span>
-                  </div>
-                  <div class="px-2.5 py-1.5 rounded-lg bg-[#0C1A35] border border-[#15284D]">
-                    <span id="heroTokensCount" class="text-xs font-mono text-sky-300 font-bold block">Memuat...</span>
-                  </div>
-                </div>
+          <!-- Neat Full-Width 3-Column Live Server Stats Bar -->
+          <div class="zwush-hero-stats-wrap relative z-10 mt-6 pt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div class="zwush-hero-stat-tile">
+              <span class="zwush-hero-stat-icon bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">✓</span>
+              <div class="min-w-0">
+                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider">Transaksi Sukses</div>
+                <span id="heroCompletedCount" class="font-mono text-xs sm:text-sm font-extrabold text-emerald-400 block truncate">Memuat...</span>
               </div>
+            </div>
 
-              <ul class="space-y-3 text-xs sm:text-sm text-slate-300">
-                <li class="flex items-start gap-2.5">
-                  <span class="w-5 h-5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
-                  <div>
-                    <strong id="heroFeat1Title" class="text-white">Harga Lebih Murah dari Store Resmi</strong>
-                    <p id="heroFeat1Desc" class="text-xs text-slate-400 mt-0.5">Bandingkan sendiri selisih harga Rank, Pet, Mount, dan Costume di tabel bawah.</p>
-                  </div>
-                </li>
-                <li class="flex items-start gap-2.5">
-                  <span class="w-5 h-5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
-                  <div>
-                    <strong id="heroFeat2Title" class="text-white">100% Legal via In-Game Gift The Hive</strong>
-                    <p id="heroFeat2Desc" class="text-xs text-slate-400 mt-0.5">Tanpa login akun, tanpa password, dan aman untuk akun Minecraft kamu.</p>
-                  </div>
-                </li>
-                <li class="flex items-start gap-2.5">
-                  <span class="w-5 h-5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
-                  <div>
-                    <strong id="heroFeat3Title" class="text-white">Proses Otomatis 24/7 via QRIS</strong>
-                    <p id="heroFeat3Desc" class="text-xs text-slate-400 mt-0.5">Mendukung seluruh e-wallet &amp; m-banking Indonesia serta QRIS Cross-Border (MY, SG, CN, KR, JP).</p>
-                  </div>
-                </li>
-              </ul>
+            <div class="zwush-hero-stat-tile">
+              <span class="zwush-hero-stat-icon bg-sky-500/15 border border-sky-500/30 text-sky-400">★</span>
+              <div class="min-w-0">
+                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider">Total Gift Token</div>
+                <span id="heroTokensCount" class="font-mono text-xs sm:text-sm font-extrabold text-sky-400 block truncate">Memuat...</span>
+              </div>
+            </div>
 
-              <div class="pt-2 border-t border-[#15284D] flex items-center justify-between text-xs">
-                <span id="heroEstDeliveryLabel" class="text-slate-400">Estimasi Pengiriman:</span>
-                <span id="heroAvgDelivery" class="font-mono font-bold text-white">Memuat...</span>
+            <div class="zwush-hero-stat-tile">
+              <span class="zwush-hero-stat-icon bg-amber-500/15 border border-amber-500/30 text-amber-400">⚡</span>
+              <div class="min-w-0">
+                <span id="heroEstDeliveryLabel" class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider block truncate">Estimasi Pengiriman:</span>
+                <span id="heroAvgDelivery" class="zwush-hero-stat-val-main font-mono text-xs sm:text-sm font-extrabold block truncate">Memuat...</span>
               </div>
             </div>
           </div>
         </div>
+        <div class="zwush-biome-trim"></div>
+      </div>
+
+      <!-- Single Store Mode Selector -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="zwush-mode-switch" role="group" aria-label="Pilih Layanan Toko">
+          <button type="button" data-store-mode-btn="hive" onclick="setStoreMode('hive')" aria-pressed="true" class="zwush-mode-btn is-active">
+            <span>🐝</span><span>The Hive In-Game Gift</span>
+          </button>
+          <button type="button" data-store-mode-btn="minecoins" onclick="setStoreMode('minecoins')" aria-pressed="false" class="zwush-mode-btn">
+            <span>🪙</span><span>Top Up Minecoins</span>
+          </button>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-400">
+          Cara pesan, perbandingan harga, dan katalog otomatis menyesuaikan layanan yang dipilih.
+        </p>
       </div>
     </div>
   </section>
@@ -1619,7 +1690,7 @@
     </div>
   </div>
 
-  <script defer src="./i18n.js?v=20261217b"></script>
-  <script defer src="./app.js?v=20261217b"></script>
+  <script defer src="./i18n.js?v=20261227a"></script>
+  <script defer src="./app.js?v=20261227a"></script>
 </body>
 </html>

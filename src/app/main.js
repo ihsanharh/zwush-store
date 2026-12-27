@@ -16,9 +16,12 @@ import { initDelegatedActions } from "./actions.js";
 import { createThemeController } from "./theme.js";
 import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./nav.js";
 import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink } from "./deeplink.js";
+import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
 (function () {
   "use strict";
+
+  const seasonalThemeEngine = createSeasonalThemeEngine();
 
   let storefrontConfig = null;
   let storefrontConfigState = "loading"; // "loading" | "ready" | "error"
@@ -38,7 +41,302 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
   const THEME_PREF_STORAGE_KEY = "zwush_theme_pref";
 
   let catalogItems = [];
-  let catalogLoadState = "loading"; // "loading" | "ready" | "error"
+  let catalogLoadState = "loading"; // "loading" | "ready" | "empty" | "error"
+  let activeStoreMode = "hive"; // "hive" | "minecoins"
+
+  const STORE_MODE_UI_I18N = {
+    id: {
+      heroBadge: "Official Minecraft Bedrock Minecoins • Kode Redeem 24/7",
+      heroTitleHtml: 'Top Up Minecoins Bedrock <span class="text-[#2D8CFF]">Lebih Hemat &amp; Instan</span>',
+      heroSubtitle:
+        "Nggak perlu kartu kredit atau bayar pajak store lebih mahal. Cukup pilih paket Minecoins, selesaikan pembayaran, dan kode redeem resmi Minecraft Bedrock langsung dikirim — tanpa Gamertag & tanpa password Microsoft.",
+      heroPrimaryBtn: "Pilih Paket Minecoins →",
+      stepsNoPassword: "Tanpa Gamertag & tanpa password akun Microsoft — langsung dapat kode redeem resmi.",
+      step1Title: "Pilih Paket Minecoins",
+      step1Desc: "Pilih nominal paket Minecoins Bedrock yang tersedia dari katalog server Zwush Store.",
+      step2Title: "Konfirmasi Pesanan",
+      step2Desc: "Tidak perlu Gamertag. Pilih paket yang diinginkan lalu lanjutkan konfirmasi pesanan.",
+      step3Title: "Selesaikan Pembayaran",
+      step3Desc: "Selesaikan pembayaran melalui QRIS dari e-wallet atau mobile banking pilihanmu.",
+      step4Title: "Terima & Tukar Kode Redeem",
+      step4Desc: "Kode redeem Minecoins resmi langsung dikirim dan bisa ditukar di minecraft.net/redeem.",
+      compareDescWithTax:
+        "Pilih paket Minecoins di bawah untuk melihat perbandingan harga Store Resmi (termasuk {tax}) vs. harga bersih di Zwush Store.",
+      compareDescNoTax:
+        "Pilih paket Minecoins di bawah untuk melihat perbandingan langsung harga Store Resmi Minecraft vs. Zwush Store.",
+      cmpColOfficial: "Store Resmi (Minecraft)",
+      cmpColZwush: "Zwush Store (Minecoins)",
+      cmpMethodOfficial: "Beli langsung + pajak store",
+      cmpMethodZwush: "Kode Redeem Resmi Instan",
+      catalogTitle: "Katalog Top Up Minecoins",
+      catalogSubtitle:
+        "Pilih paket Minecoins Bedrock resmi untuk langsung pesan kode redeem (tanpa Gamertag).",
+      catalogSearchPlaceholder: "Cari paket Minecoins...",
+      unavailableShort: "Belum tersedia",
+      unavailableMinecoinsTitle: "Katalog Minecoins Belum Tersedia",
+      unavailableMinecoinsDesc:
+        "Data produk Minecoins belum tersedia dari server saat ini. Silakan cek kembali nanti atau kembali ke katalog The Hive Gift.",
+      unavailableHiveTitle: "Katalog Belum Tersedia",
+      unavailableHiveDesc: "Belum ada data item yang tersedia dari server saat ini.",
+      backToHiveBtn: "← Kembali ke The Hive Gift",
+    },
+    en: {
+      heroBadge: "Official Minecraft Bedrock Minecoins • 24/7 Redeem Codes",
+      heroTitleHtml: 'Top Up Bedrock Minecoins <span class="text-[#2D8CFF]">Cheaper &amp; Instant</span>',
+      heroSubtitle:
+        "No credit card or extra store markup needed. Pick a Minecoins pack, complete payment, and receive your official Minecraft Bedrock redeem code — no Gamertag or Microsoft password required.",
+      heroPrimaryBtn: "Browse Minecoins Packs →",
+      stepsNoPassword: "No Gamertag & no Microsoft password needed — receive official redeem codes directly.",
+      step1Title: "Choose Minecoins Pack",
+      step1Desc: "Pick an available Bedrock Minecoins pack from the live Zwush Store server catalog.",
+      step2Title: "Confirm Your Pack",
+      step2Desc: "No Gamertag required. Select the pack you want and confirm your order.",
+      step3Title: "Complete Payment",
+      step3Desc: "Complete payment easily via QRIS from your preferred e-wallet or banking app.",
+      step4Title: "Receive & Redeem Code",
+      step4Desc: "Your official Minecoins redeem code is delivered and redeemable at minecraft.net/redeem.",
+      compareDescWithTax:
+        "Select a Minecoins pack below to compare Official Minecraft Store pricing (including {tax}) against Zwush Store.",
+      compareDescNoTax:
+        "Select a Minecoins pack below to compare Official Minecraft Store pricing against Zwush Store.",
+      cmpColOfficial: "Official Store (Minecraft)",
+      cmpColZwush: "Zwush Store (Minecoins)",
+      cmpMethodOfficial: "Direct purchase + store tax",
+      cmpMethodZwush: "Instant Official Redeem Code",
+      catalogTitle: "Minecoins Top Up Catalog",
+      catalogSubtitle: "Select any official Bedrock Minecoins pack to order redeem codes (no Gamertag needed).",
+      catalogSearchPlaceholder: "Search Minecoins packs...",
+      unavailableShort: "Not available yet",
+      unavailableMinecoinsTitle: "Minecoins Catalog Not Available Yet",
+      unavailableMinecoinsDesc:
+        "Minecoins product data is not yet available from the server. Please check back later or return to The Hive Gift catalog.",
+      unavailableHiveTitle: "Catalog Not Available Yet",
+      unavailableHiveDesc: "No items are currently available from the server.",
+      backToHiveBtn: "← Back to The Hive Gift",
+    },
+    zh: {
+      heroBadge: "官方 Minecraft 基岩版 Minecoins • 24/7 发码",
+      heroTitleHtml: '充值基岩版 Minecoins <span class="text-[#2D8CFF]">更省钱 · 即时发码</span>',
+      heroSubtitle:
+        "无需信用卡或额外商店税费。选择 Minecoins 套餐并完成付款，即可获得官方兑换码 — 无需 Gamertag，无需微软密码。",
+      heroPrimaryBtn: "选择 Minecoins 套餐 →",
+      stepsNoPassword: "无需 Gamertag 或微软密码 — 付款后直接获取官方兑换码。",
+      step1Title: "选择 Minecoins 套餐",
+      step1Desc: "从服务器实时目录中选择所需的 Minecoins 套餐。",
+      step2Title: "确认订单",
+      step2Desc: "无需填写 Gamertag，选择对应套餐即可确认下单。",
+      step3Title: "完成支付",
+      step3Desc: "使用电子钱包或手机银行扫码完成 QRIS 付款。",
+      step4Title: "获取并兑换官方代码",
+      step4Desc: "获取官方 Minecoins 兑换码并前往 minecraft.net/redeem 兑换。",
+      compareDescWithTax: "选择下方 Minecoins 套餐，对比官方商店价格（含 {tax}）与 Zwush Store 净价。",
+      compareDescNoTax: "选择下方 Minecoins 套餐，直接对比官方商店与 Zwush Store 价格。",
+      cmpColOfficial: "官方商店 (Minecraft)",
+      cmpColZwush: "Zwush Store (Minecoins)",
+      cmpMethodOfficial: "官方直充 + 税费",
+      cmpMethodZwush: "官方兑换码即时发放",
+      catalogTitle: "Minecoins 充值目录",
+      catalogSubtitle: "点击任意套餐即可下单官方兑换码（无需 Gamertag）。",
+      catalogSearchPlaceholder: "搜索 Minecoins 套餐...",
+      unavailableShort: "暂未开放",
+      unavailableMinecoinsTitle: "Minecoins 目录暂未开放",
+      unavailableMinecoinsDesc: "服务器暂未提供 Minecoins 商品数据，请稍后再试或返回 The Hive 礼物目录。",
+      unavailableHiveTitle: "商品目录暂不可用",
+      unavailableHiveDesc: "服务器当前暂无可用商品数据。",
+      backToHiveBtn: "← 返回 The Hive 礼物",
+    },
+    ja: {
+      heroBadge: "公式 Minecraft 統合版 Minecoins • 24時間コード発行",
+      heroTitleHtml: 'Minecoins チャージを <span class="text-[#2D8CFF]">もっとお得に・即時発行</span>',
+      heroSubtitle:
+        "クレジットカード不要。パックを選んで支払うだけで公式引き換えコードをお届けします — ゲーマータグも Microsoft パスワードも不要です。",
+      heroPrimaryBtn: "Minecoins パックを見る →",
+      stepsNoPassword: "ゲーマータグ・Microsoft パスワード不要 — 公式引き換えコードを直接発行。",
+      step1Title: "Minecoins パックを選択",
+      step1Desc: "サーバーから取得した最新の Minecoins パックを選択します。",
+      step2Title: "注文内容を確認",
+      step2Desc: "ゲーマータグは不要です。ご希望のパックを選択して確認します。",
+      step3Title: "お支払いを完了",
+      step3Desc: "QRIS 等でお支払いを完了します。",
+      step4Title: "公式コードを受け取る",
+      step4Desc: "受け取った公式引き換えコードは minecraft.net/redeem で利用できます。",
+      compareDescWithTax: "下の Minecoins パックを選び、公式ストア価格（{tax} 込み）と Zwush Store を比較してください。",
+      compareDescNoTax: "下の Minecoins パックを選び、公式ストアと Zwush Store の価格を比較してください。",
+      cmpColOfficial: "公式ストア (Minecraft)",
+      cmpColZwush: "Zwush Store (Minecoins)",
+      cmpMethodOfficial: "公式購入 + ストア税",
+      cmpMethodZwush: "公式引き換えコード発行",
+      catalogTitle: "Minecoins チャージ一覧",
+      catalogSubtitle: "パックをクリックして公式コードをご注文いただけます（ゲーマータグ不要）。",
+      catalogSearchPlaceholder: "Minecoins パックを検索...",
+      unavailableShort: "未対応・準備中",
+      unavailableMinecoinsTitle: "Minecoins カタログは現在利用できません",
+      unavailableMinecoinsDesc:
+        "サーバーに Minecoins 商品データがまだありません。後ほど確認するか The Hive ギフト一覧へお戻りください。",
+      unavailableHiveTitle: "カタログは現在利用できません",
+      unavailableHiveDesc: "サーバーから利用可能な商品データが見つかりませんでした。",
+      backToHiveBtn: "← The Hive ギフトへ戻る",
+    },
+    ko: {
+      heroBadge: "공식 Minecraft 베드락 Minecoins • 24/7 리딤 코드",
+      heroTitleHtml: '베드락 Minecoins 충전 <span class="text-[#2D8CFF]">더 저렴하고 즉시 발급</span>',
+      heroSubtitle:
+        "신용카드나 추가 수수료 없이 패키지를 선택하고 결제하면 공식 리딤 코드를 받아볼 수 있습니다 — 게이머태그와 Microsoft 비밀번호가 필요 없습니다.",
+      heroPrimaryBtn: "Minecoins 패키지 보기 →",
+      stepsNoPassword: "게이머태그 및 Microsoft 비밀번호 불필요 — 공식 리딤 코드 발급.",
+      step1Title: "Minecoins 패키지 선택",
+      step1Desc: "서버 실시간 카탈로그에서 원하는 Minecoins 패키지를 선택하세요.",
+      step2Title: "주문 확인",
+      step2Desc: "게이머태그는 필요 없습니다. 원하는 패키지를 선택해 주문을 진행하세요.",
+      step3Title: "결제 완료",
+      step3Desc: "QRIS 등 간편 결제로 결제를 완료하세요.",
+      step4Title: "공식 리딤 코드 수령",
+      step4Desc: "받은 공식 리딤 코드는 minecraft.net/redeem 에서 바로 등록할 수 있습니다.",
+      compareDescWithTax: "아래 Minecoins 패키지를 선택해 공식 스토어 가격({tax} 포함)과 Zwush Store를 비교하세요.",
+      compareDescNoTax: "아래 Minecoins 패키지를 선택해 공식 스토어와 Zwush Store 가격을 비교하세요.",
+      cmpColOfficial: "공식 스토어 (Minecraft)",
+      cmpColZwush: "Zwush Store (Minecoins)",
+      cmpMethodOfficial: "직접 구매 + 스토어 세금",
+      cmpMethodZwush: "공식 리딤 코드 발급",
+      catalogTitle: "Minecoins 충전 카탈로그",
+      catalogSubtitle: "패키지를 클릭해 공식 리딤 코드를 주문할 수 있습니다 (게이머태그 불필요).",
+      catalogSearchPlaceholder: "Minecoins 패키지 검색...",
+      unavailableShort: "준비 중",
+      unavailableMinecoinsTitle: "Minecoins 카탈로그 준비 중",
+      unavailableMinecoinsDesc:
+        "현재 서버에 Minecoins 상품 데이터가 없습니다. 나중에 다시 확인하거나 The Hive 기프트 카탈로그로 돌아가세요.",
+      unavailableHiveTitle: "카탈로그를 이용할 수 없습니다",
+      unavailableHiveDesc: "현재 서버에서 제공되는 상품 데이터가 없습니다.",
+      backToHiveBtn: "← The Hive 기프트로 돌아가기",
+    },
+  };
+
+  function trMode(key, params) {
+    const pack = STORE_MODE_UI_I18N[activeLang] || STORE_MODE_UI_I18N.id;
+    let text = pack[key] || STORE_MODE_UI_I18N.id[key] || key;
+    if (params && typeof params === "object") {
+      text = String(text).replace(/\{(\w+)\}/g, (_m, k) => (params[k] !== undefined ? String(params[k]) : ""));
+    }
+    return text;
+  }
+
+  function applyStoreModeSectionCopy() {
+    const isCoins = activeStoreMode === "minecoins";
+    document.documentElement.dataset.storeMode = activeStoreMode;
+    document.querySelectorAll("[data-store-mode-btn]").forEach((btn) => {
+      const target = btn.getAttribute("data-store-mode-btn");
+      const active = target === activeStoreMode;
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      btn.classList.toggle("is-active", active);
+    });
+    const setT = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    const setH = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = val;
+    };
+    const setP = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.placeholder = val;
+    };
+    if (isCoins) {
+      setT("heroBadgeText", trMode("heroBadge"));
+      setH("heroTitle", trMode("heroTitleHtml"));
+      setT("heroSubtitle", trMode("heroSubtitle"));
+      setT("heroPrimaryBtn", trMode("heroPrimaryBtn"));
+      setT("stepsNoPasswordNote", trMode("stepsNoPassword"));
+      setT("step1Title", trMode("step1Title"));
+      setT("step1Desc", trMode("step1Desc"));
+      setT("step2Title", trMode("step2Title"));
+      setT("step2Desc", trMode("step2Desc"));
+      setT("step3Title", trMode("step3Title"));
+      setT("step3Desc", trMode("step3Desc"));
+      setT("step4Title", trMode("step4Title"));
+      setT("step4Desc", trMode("step4Desc"));
+      setT(
+        "compareSectionDesc",
+        activeRegion?.taxLabel
+          ? trMode("compareDescWithTax", { tax: activeRegion.taxLabel })
+          : trMode("compareDescNoTax")
+      );
+      setT("cmpColOfficial", trMode("cmpColOfficial"));
+      setT("cmpColZwush", trMode("cmpColZwush"));
+      setT("cmpMethodOfficial", trMode("cmpMethodOfficial"));
+      setT("cmpMethodZwush", trMode("cmpMethodZwush"));
+      setT("catalogSectionTitle", trMode("catalogTitle"));
+      setT("catalogSubtitle", trMode("catalogSubtitle"));
+      setP("catalogSearchInput", trMode("catalogSearchPlaceholder"));
+    } else {
+      setT("heroBadgeText", tr("heroBadge"));
+      setH("heroTitle", tr("heroTitleHtml"));
+      setT("heroSubtitle", tr("heroSubtitle"));
+      setT("heroPrimaryBtn", tr("heroPrimaryBtn"));
+      setT("stepsNoPasswordNote", tr("stepsNoPassword"));
+      setT("step1Title", tr("step1Title"));
+      setT("step1Desc", tr("step1Desc"));
+      setT("step2Title", tr("step2Title"));
+      setT("step2Desc", tr("step2Desc"));
+      setT("step3Title", tr("step3Title"));
+      setT("step3Desc", tr("step3Desc"));
+      setT("step4Title", tr("step4Title"));
+      setT("step4Desc", tr("step4Desc"));
+      setT(
+        "compareSectionDesc",
+        activeRegion?.taxLabel ? tr("compareDescWithTax", { tax: activeRegion.taxLabel }) : tr("compareDescNoTax")
+      );
+      setT("cmpColOfficial", tr("cmpColOfficial"));
+      setT("cmpColZwush", tr("cmpColZwush"));
+      setT("cmpMethodOfficial", tr("cmpMethodOfficial"));
+      setT("cmpMethodZwush", tr("cmpMethodZwush"));
+      setT("catalogSectionTitle", tr("catalogTitle"));
+      setT("catalogSubtitle", tr("catalogSubtitle"));
+      setP("catalogSearchInput", tr("catalogSearchPlaceholder"));
+    }
+  }
+
+  function setStoreMode(mode, options = {}) {
+    const next = mode === "minecoins" ? "minecoins" : "hive";
+    const changed = next !== activeStoreMode;
+    activeStoreMode = next;
+    applyStoreModeSectionCopy();
+    if (changed || options.forceReload) {
+      catalogItems = [];
+      selectedCompareItemId = null;
+      activeCatalogCategory = "all";
+      currentCatalogPage = 1;
+      lastCategoryTabsKey = "";
+      catalogLoadState = "loading";
+      renderComparisonTable();
+      renderCatalog();
+      if (storefrontConfigState === "ready") void hydrateFromBackend();
+    }
+    if (options.scrollTo) {
+      const targetEl = document.getElementById(options.scrollTo);
+      if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  async function loadServerThemeConfig(prefetchedThemePromise) {
+    try {
+      const res = await (prefetchedThemePromise || fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }));
+      if (res && res.ok) {
+        const data = await res.json();
+        const cfg = data?.theme || data?.config || data;
+        if (cfg) {
+          seasonalThemeEngine.applyServerThemeConfig(cfg);
+          return;
+        }
+      }
+    } catch {}
+    if (storefrontConfig?.theme) {
+      seasonalThemeEngine.applyServerThemeConfig(storefrontConfig.theme);
+    } else {
+      seasonalThemeEngine.applyServerThemeConfig({ event: "default", fxEnabled: true });
+    }
+  }
+
   let liveFeedItems = [];
   let liveFeedIndex = 0;
   let liveTotalCompleted = null;
@@ -584,7 +882,12 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
       fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) });
 
     const [catRes, statsRes] = await Promise.allSettled([
-      fetch(`/api/catalog?${catalogParams.toString()}`, { signal: AbortSignal.timeout(8000) }),
+      fetch(
+        activeStoreMode === "minecoins"
+          ? `/api/catalog/minecoins?${catalogParams.toString()}`
+          : `/api/catalog?${catalogParams.toString()}`,
+        { signal: AbortSignal.timeout(8000) }
+      ),
       statsFetch,
     ]);
 
@@ -614,14 +917,20 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
           catalogItems = data.items.map((item, idx) => {
             const num = `#${String(idx + 1).padStart(2, "0")}`;
             const name = item.name;
+            const displayName = item.displayName || item.name;
             const soldCount = Math.max(0, Math.floor(Number(item.soldCount) || 0));
             const serverPricing = item.pricing || null;
+            const mcAmount = Number(item.minecoinAmount ?? item.minecoins) || 0;
             return {
               id: item.id || `item-${idx + 1}`,
               num,
               name,
-              searchKey: `${name} ${num}`.toLowerCase(),
-              category: String(item.categoryId || "extra").toLowerCase(),
+              displayName,
+              badge: item.badge || null,
+              description: item.description || null,
+              isMinecoinProduct: activeStoreMode === "minecoins",
+              searchKey: `${name} ${displayName} ${num}`.toLowerCase(),
+              category: String(item.categoryId || (activeStoreMode === "minecoins" ? "minecoins" : "extra")).toLowerCase(),
               currency: (item.currency || loadedCatalogCurrency).toUpperCase(),
               price: Number(serverPricing?.storePriceIdr ?? item.rupiahPrice) || 0,
               displayPrice:
@@ -631,10 +940,10 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
                   ? item.displayPrice
                   : null,
               pricing: serverPricing,
-              coins: `${item.minecoins || 0} Minecoins`,
+              coins: `${mcAmount.toLocaleString(getActiveLocale())} Minecoins`,
               soldCount,
               imageUrl: item.imageUrl || null,
-              popular: Boolean(item.popular),
+              popular: Boolean(item.popular || item.badge),
             };
           });
 
@@ -673,8 +982,12 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
       } catch {}
     }
 
-    if (!catalogLoadedOk && catalogItems.length === 0) {
-      catalogLoadState = "error";
+    if (!catalogLoadedOk) {
+      const httpHandledEmpty =
+        catRes.status === "fulfilled" && (catRes.value.ok || catRes.value.status === 404 || catRes.value.status === 403);
+      catalogItems = [];
+      selectedCompareItemId = null;
+      catalogLoadState = httpHandledEmpty ? "empty" : "error";
       updateDynamicCatalogCounts();
       renderComparisonTable();
       renderCatalog();
@@ -1303,6 +1616,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
 
     renderMaintenanceBanner();
     renderVoucherPrefillBar();
+    applyStoreModeSectionCopy();
     renderHeroStats();
     renderCurrentLiveFeed();
     renderComparisonTable();
@@ -1477,12 +1791,28 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     const optionsBox = document.getElementById("compareDropdownOptions");
 
     if (catalogItems.length === 0) {
+      const isEmpty = catalogLoadState === "empty";
+      const isErr = catalogLoadState === "error";
       if (selectedLabel) {
-        selectedLabel.textContent = catalogLoadState === "error"
+        selectedLabel.textContent = isEmpty
+          ? trMode("unavailableShort")
+          : isErr
           ? tr("catalogLoadFailShort")
           : tr("catalogLoading");
       }
-      if (optionsBox) optionsBox.innerHTML = "";
+      if (optionsBox) {
+        optionsBox.innerHTML = isEmpty
+          ? `<div class="px-3 py-2.5 text-center text-slate-400">${escapeHtml(trMode("unavailableShort"))}</div>`
+          : "";
+      }
+      ["cmpOfficialBase", "cmpZwushBase", "cmpOfficialTax", "cmpZwushTax", "cmpOfficialTotal", "cmpZwushTotal"].forEach(
+        (id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = "-";
+        }
+      );
+      const badgeEl = document.getElementById("cmpSavingsBadge");
+      if (badgeEl) badgeEl.textContent = isEmpty ? trMode("unavailableShort") : isErr ? "-" : tr("loadingShort");
       return;
     }
 
@@ -1490,7 +1820,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     if (!item) return;
 
     if (selectedLabel) {
-      selectedLabel.textContent = `${item.name} (${item.coins})`;
+      selectedLabel.textContent = `${item.displayName || item.name} (${item.coins})`;
     }
 
     const liveHighlightNames = [
@@ -2068,8 +2398,10 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
 
   function renderCatalog() {
     const tabsEl = document.getElementById("categoryTabsContainer");
-    const nextTabsKey = `${categoriesList.length}:${catalogItems.length}:${activeCatalogCategory}:${activeLang}`;
-    if (tabsEl && nextTabsKey !== lastCategoryTabsKey) {
+    const nextTabsKey = `${categoriesList.length}:${catalogItems.length}:${activeCatalogCategory}:${activeLang}:${activeStoreMode}`;
+    if (tabsEl && activeStoreMode === "minecoins") {
+      tabsEl.innerHTML = "";
+    } else if (tabsEl && nextTabsKey !== lastCategoryTabsKey) {
       lastCategoryTabsKey = nextTabsKey;
       const catCounts = {};
       for (let idx = 0; idx < catalogItems.length; idx++) {
@@ -2129,6 +2461,23 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
         return;
       }
 
+      if (catalogLoadState === "empty") {
+        const isCoins = activeStoreMode === "minecoins";
+        if (tabsEl) tabsEl.innerHTML = "";
+        gridEl.innerHTML = `
+          <div class="col-span-full p-8 sm:p-10 rounded-2xl bg-[#0C1A35] border border-[#254B8C] text-center space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-xl bg-[#061638] border border-[#254B8C] flex items-center justify-center text-xl">${isCoins ? "🪙" : "📦"}</div>
+            <div class="text-base font-extrabold text-white">${escapeHtml(isCoins ? trMode("unavailableMinecoinsTitle") : trMode("unavailableHiveTitle"))}</div>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto leading-relaxed">${escapeHtml(isCoins ? trMode("unavailableMinecoinsDesc") : trMode("unavailableHiveDesc"))}</p>
+            <div class="pt-1 flex flex-wrap items-center justify-center gap-2.5">
+              ${isCoins ? `<button type="button" data-action="setStoreMode" data-arg="hive" class="px-4 py-2.5 rounded-xl bg-[#16A34A] hover:bg-emerald-500 text-white font-extrabold text-xs transition-colors">${escapeHtml(trMode("backToHiveBtn"))}</button>` : ""}
+              <button type="button" data-action="hydrateFromBackend" class="px-4 py-2.5 rounded-xl bg-[#050D1E] hover:bg-[#14274E] border border-[#254B8C] text-slate-200 font-bold text-xs transition-colors">${escapeHtml(tr("catalogReloadBtn"))}</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       const isConfigErr = storefrontConfigState === "error";
       gridEl.innerHTML = `
         <div class="col-span-full p-8 rounded-2xl bg-[#0C1A35] border border-[#254B8C] text-center space-y-3">
@@ -2170,7 +2519,10 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
 
     gridEl.innerHTML = visibleItems
       .map((item) => {
-        const badge = getCategoryIconBadge(item.category, item.name);
+        const badge = item.isMinecoinProduct
+          ? { label: item.badge || "COINS", cls: "bg-amber-500/20 border-amber-500/40 text-amber-300" }
+          : getCategoryIconBadge(item.category, item.name);
+        const cardTitle = item.displayName || item.name;
         const ip = item.pricing;
         const hasVoucherDiscount = Boolean(
           activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
@@ -2193,12 +2545,12 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
             : hasVoucherDiscount && ip && Number(ip.storePriceDisplay) > Number(ip.finalPriceDisplay)
             ? storeFormatted
             : "";
-        const isBanner = isBannerImageUrl(item.imageUrl);
+        const isBanner = isBannerImageUrl(item.imageUrl) || (item.imageUrl && item.imageUrl.startsWith("/api/catalog/"));
         const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
         const artworkHtml = item.imageUrl
           ? isBanner
-            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/75 via-slate-950/30 to-transparent"></div>`
-            : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-20 h-20 sm:w-24 sm:h-24 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
+            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/75 via-slate-950/30 to-transparent"></div>`
+            : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-20 h-20 sm:w-24 sm:h-24 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
           : fallbackIconHtml;
 
         return `
@@ -2207,7 +2559,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
             class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col justify-between gap-3 shadow-sm min-w-0${spotlightItemId === item.id ? " zwush-card-spotlight" : ""}"
           >
             <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-3"} border border-[#15284D] flex items-center justify-center overflow-hidden">
-              <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${badge.label}</span>
+              <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
               ${
                 item.popular
                   ? `<span class="zwush-stage-pill absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 font-mono text-[9px] font-bold text-emerald-300">${escapeHtml(tr("popularBadge"))}</span>`
@@ -2217,7 +2569,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
             </div>
 
             <div class="min-w-0 space-y-1">
-              <h3 class="line-clamp-2 min-h-[2.4rem] sm:min-h-[2.6rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(item.name)}</h3>
+              <h3 class="line-clamp-2 min-h-[2.4rem] sm:min-h-[2.6rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(cardTitle)}</h3>
               <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.coins)}${
                 item.soldCount > 0
                   ? ` • <span class="text-slate-300 font-semibold">${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
@@ -2666,6 +3018,20 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     const found = catalogItems.find((i) => i.id === itemId) || catalogItems[0];
     if (!found) return;
     clearItemSpotlight();
+
+    if (found.isMinecoinProduct) {
+      const priceStr = found.pricing
+        ? formatServerMoney(found.pricing.storePriceDisplay, found.pricing.currency)
+        : formatIdrExact(found.price);
+      const msg = isIdLang()
+        ? `Halo Admin Zwush Store, saya ingin pesan Top Up Minecoins:\nPaket: ${found.displayName || found.name} (${found.coins})\nHarga: ${priceStr}\n\nMohon info pembayaran & kode redeemnya ya!`
+        : `Hello Zwush Store Admin, I want to order a Minecoins Top Up:\nPackage: ${found.displayName || found.name} (${found.coins})\nPrice: ${priceStr}\n\nPlease share payment & redeem code details!`;
+      if (whatsappSupportNumber) {
+        window.open(`https://wa.me/${whatsappSupportNumber}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+      }
+      return;
+    }
+
     returnToHistoryOnCheckoutClose = false;
     currentModalItem = { ...found };
     clearAppliedVoucherState(Boolean(appliedVoucher));
@@ -2701,7 +3067,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
         )
       : formatIdrExact(found.price);
     document.getElementById("modalNumBadge").textContent = found.num;
-    document.getElementById("modalSelectedItemName").textContent = found.name;
+    document.getElementById("modalSelectedItemName").textContent = found.displayName || found.name;
     document.getElementById("modalSelectedItemMeta").textContent = `${found.coins} • ${foundMetaPrice}`;
     document.getElementById("modalFormError").classList.add("hidden");
 
@@ -6261,6 +6627,7 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
     closeGamertagConfirmModal,
     confirmAndCreateQrisOrder,
     createQrisOrder,
+    setStoreMode,
     bootstrapStorefront,
     hydrateFromBackend,
     downloadQrisImage,
@@ -6326,12 +6693,14 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
       ? Promise.resolve(null)
       : fetch("/api/geo", { signal: AbortSignal.timeout(3000) }).catch(() => null);
     const statsPromise = fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const themeConfigPromise = fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }).catch(() => null);
     if (savedLang && savedLang !== "id" && window.ZWUSH_I18N && typeof window.ZWUSH_I18N.ensureLanguage === "function") {
       void window.ZWUSH_I18N.ensureLanguage(savedLang);
     }
 
     const ok = await loadStorefrontConfigFromCore(configPromise);
     if (!ok) return;
+    void loadServerThemeConfig(themeConfigPromise);
 
     await detectBuyerCountryOnLoad(geoPromise);
     const initialDl = parseStorefrontDeepLink(window.location.search);
@@ -6363,10 +6732,12 @@ import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink }
 
   window.addEventListener("DOMContentLoaded", () => {
     initThemeSystem();
+    seasonalThemeEngine.init();
     initModalFocusTrap();
     initDelegatedActions({
       triggerPromoBannerAction: (arg) => triggerPromoBannerAction(Number(arg)),
       goToPromoSlide: (arg) => goToPromoSlide(Number(arg), true),
+      setStoreMode: (arg) => setStoreMode(arg),
       bootstrapStorefront: () => void bootstrapStorefront(),
       hydrateFromBackend: () => void hydrateFromBackend(),
       selectRegionManual: (arg) => selectRegionManual(arg),

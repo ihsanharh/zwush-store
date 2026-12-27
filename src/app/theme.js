@@ -47,7 +47,7 @@ export function createThemeController({ storageKey, tr }) {
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
 
-    const chromeColor = resolved === "light" ? "#F4F7FC" : "#050D1E";
+    const chromeColor = resolved === "light" ? "#F5F6F8" : "#111318";
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", chromeColor);
     const navMeta = document.querySelector('meta[name="msapplication-navbutton-color"]');

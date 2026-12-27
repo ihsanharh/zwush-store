@@ -99,4 +99,18 @@ describe("zwush-web BFF proxy featured endpoints (lib/proxy.ts)", () => {
     expect(voucherCatalogPolicy.edgeCacheable).toBe(false);
     expect(voucherCatalogPolicy.clientHeader).toBe("no-store");
   });
+
+  it("allows GET /api/theme/config, /api/catalog/minecoins, and custom catalog item image routes", () => {
+    expect(isAllowedProxyRoute("GET", "/api/theme/config")).toBe(true);
+    expect(isAllowedProxyRoute("POST", "/api/theme/config")).toBe(false);
+    expect(isAllowedProxyRoute("GET", "/api/catalog/minecoins")).toBe(true);
+    expect(isAllowedProxyRoute("GET", "/api/catalog/items/item_123/image")).toBe(true);
+    expect(isAllowedProxyRoute("GET", "/api/catalog/minecoins/mc_456/image")).toBe(true);
+    expect(isAllowedProxyRoute("GET", "/api/catalog/minecoins/../secret/image")).toBe(false);
+
+    expect(getApiCachePolicy("GET", "/api/theme/config").edgeCacheable).toBe(true);
+    expect(getApiCachePolicy("GET", "/api/catalog/minecoins").edgeCacheable).toBe(true);
+    expect(getApiCachePolicy("GET", "/api/catalog/items/item_123/image").edgeHeader).toContain("s-maxage=600");
+    expect(getApiCachePolicy("GET", "/api/catalog/minecoins/mc_456/image").edgeHeader).toContain("s-maxage=600");
+  });
 });

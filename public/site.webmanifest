@@ -4,8 +4,8 @@
   "description": "Toko top up Rank, Bundle, Pet, Mount, Hat, dan Costume resmi The Hive Minecraft Bedrock via in-game Gift 24/7 dengan QRIS.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050D1E",
-  "theme_color": "#050D1E",
+  "background_color": "#111318",
+  "theme_color": "#111318",
   "icons": [
     {
       "src": "./assets/favicon.png",

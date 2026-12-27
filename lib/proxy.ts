@@ -71,7 +71,8 @@ export function isAllowedProxyRoute(method: string, pathname: string): boolean {
     if (hasUnsafePathSequence(pathname)) return false;
 
     if (method === "GET" && pathname === "/api/stats/public") return true;
-    if (method === "GET" && pathname === "/api/catalog") return true;
+    if (method === "GET" && pathname === "/api/theme/config") return true;
+    if (method === "GET" && (pathname === "/api/catalog" || pathname === "/api/catalog/minecoins")) return true;
     if (method === "GET" && pathname === "/api/banners") return true;
     if (method === "GET" && (pathname === "/api/featured" || pathname === "/api/featured/image")) return true;
     if (
@@ -89,6 +90,11 @@ export function isAllowedProxyRoute(method: string, pathname: string): boolean {
     const bannerImageMatch = /^\/api\/banners\/([^/]+)\/image$/.exec(pathname);
     if (method === "GET" && bannerImageMatch) {
         return ID_SEGMENT_RE.test(bannerImageMatch[1]);
+    }
+
+    const catalogItemImageMatch = /^\/api\/catalog\/(items|minecoins)\/([^/]+)\/image$/.exec(pathname);
+    if (method === "GET" && catalogItemImageMatch) {
+        return ID_SEGMENT_RE.test(catalogItemImageMatch[2]);
     }
 
     const gamertagMatch = /^\/api\/orders\/public\/gamertag\/([^/]+)$/.exec(pathname);
@@ -141,7 +147,11 @@ export function getApiCachePolicy(
     if (pathname === "/api/catalog" && (searchParams?.get("voucher") || "").trim().length > 0) {
         return { clientHeader: "no-store", edgeCacheable: false };
     }
-    if (/^\/api\/banners\/[^/]+\/image$/.test(pathname) || pathname === "/api/featured/image") {
+    if (
+        /^\/api\/banners\/[^/]+\/image$/.test(pathname) ||
+        /^\/api\/catalog\/(items|minecoins)\/[^/]+\/image$/.test(pathname) ||
+        pathname === "/api/featured/image"
+    ) {
         return {
             clientHeader: "public, max-age=300, stale-while-revalidate=600",
             edgeHeader: "public, s-maxage=600, stale-while-revalidate=600",
@@ -149,7 +159,9 @@ export function getApiCachePolicy(
         };
     }
     if (
+        pathname === "/api/theme/config" ||
         pathname === "/api/catalog" ||
+        pathname === "/api/catalog/minecoins" ||
         pathname === "/api/banners" ||
         pathname === "/api/featured" ||
         pathname === "/api/pricing/config" ||
