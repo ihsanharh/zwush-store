@@ -47,12 +47,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
   const STORE_MODE_UI_I18N = {
     id: {
-      heroBadge: "Official Minecraft Bedrock Minecoins • Kode Redeem 24/7",
+      heroBadge: "Minecraft Bedrock Minecoins • Kode Redeem 24/7",
       heroTitleHtml: 'Top Up Minecoins Bedrock <span class="text-[#2D8CFF]">Lebih Hemat &amp; Instan</span>',
       heroSubtitle:
-        "Nggak perlu kartu kredit atau bayar pajak store lebih mahal. Cukup pilih paket Minecoins, selesaikan pembayaran, dan kode redeem resmi Minecraft Bedrock langsung dikirim tanpa Gamertag & tanpa password Microsoft.",
+        "Nggak perlu kartu kredit atau bayar pajak store lebih mahal. Cukup pilih paket Minecoins, selesaikan pembayaran, dan kode redeem Minecoins langsung dikirim tanpa Gamertag & tanpa password Microsoft.",
       heroPrimaryBtn: "Pilih Paket Minecoins →",
-      stepsNoPassword: "Tanpa Gamertag & tanpa password akun Microsoft, langsung dapat kode redeem resmi.",
+      stepsNoPassword: "Tanpa Gamertag & tanpa password akun Microsoft, langsung dapat kode redeem.",
       step1Title: "Pilih Paket Minecoins",
       step1Desc: "Pilih nominal paket Minecoins Bedrock yang tersedia dari katalog server Zwush Store.",
       step2Title: "Konfirmasi Pesanan",
@@ -60,7 +60,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       step3Title: "Selesaikan Pembayaran",
       step3Desc: "Selesaikan pembayaran melalui QRIS dari e-wallet atau mobile banking pilihanmu.",
       step4Title: "Terima & Tukar Kode Redeem",
-      step4Desc: "Kode redeem Minecoins resmi langsung dikirim dan bisa ditukar di minecraft.net/redeem.",
+      step4Desc: "Kode redeem Minecoins langsung dikirim dan bisa ditukar di minecraft.net/redeem.",
       compareDescWithTax:
         "Pilih paket Minecoins di bawah untuk melihat perbandingan harga Store Resmi (termasuk {tax}) vs. harga bersih di Zwush Store.",
       compareDescNoTax:
@@ -68,10 +68,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       cmpColOfficial: "Store Resmi (Minecraft)",
       cmpColZwush: "Zwush Store (Minecoins)",
       cmpMethodOfficial: "Beli langsung + pajak store",
-      cmpMethodZwush: "Kode Redeem Resmi Instan",
+      cmpMethodZwush: "Kode Redeem Instan",
       catalogTitle: "Katalog Top Up Minecoins",
       catalogSubtitle:
-        "Pilih paket Minecoins Bedrock resmi untuk langsung pesan kode redeem (tanpa Gamertag).",
+        "Pilih paket Minecoins Bedrock untuk langsung pesan kode redeem (tanpa Gamertag).",
       catalogSearchPlaceholder: "Cari paket Minecoins...",
       unavailableShort: "Belum tersedia",
       unavailableMinecoinsTitle: "Katalog Minecoins Belum Tersedia",
@@ -82,12 +82,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       backToHiveBtn: "← Kembali ke The Hive Gift",
     },
     en: {
-      heroBadge: "Official Minecraft Bedrock Minecoins • 24/7 Redeem Codes",
+      heroBadge: "Minecraft Bedrock Minecoins • 24/7 Redeem Codes",
       heroTitleHtml: 'Top Up Bedrock Minecoins <span class="text-[#2D8CFF]">Cheaper &amp; Instant</span>',
       heroSubtitle:
-        "No credit card or extra store markup needed. Pick a Minecoins pack, complete payment, and receive your official Minecraft Bedrock redeem code with no Gamertag or Microsoft password required.",
+        "No credit card or extra store markup needed. Pick a Minecoins pack, complete payment, and receive your Minecraft Bedrock redeem code with no Gamertag or Microsoft password required.",
       heroPrimaryBtn: "Browse Minecoins Packs →",
-      stepsNoPassword: "No Gamertag & no Microsoft password needed. Receive official redeem codes directly.",
+      stepsNoPassword: "No Gamertag & no Microsoft password needed. Receive redeem codes directly.",
       step1Title: "Choose Minecoins Pack",
       step1Desc: "Pick an available Bedrock Minecoins pack from the live Zwush Store server catalog.",
       step2Title: "Confirm Your Pack",
@@ -95,7 +95,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       step3Title: "Complete Payment",
       step3Desc: "Complete payment easily via QRIS from your preferred e-wallet or banking app.",
       step4Title: "Receive & Redeem Code",
-      step4Desc: "Your official Minecoins redeem code is delivered and redeemable at minecraft.net/redeem.",
+      step4Desc: "Your Minecoins redeem code is delivered and redeemable at minecraft.net/redeem.",
       compareDescWithTax:
         "Select a Minecoins pack below to compare Official Minecraft Store pricing (including {tax}) against Zwush Store.",
       compareDescNoTax:
@@ -103,9 +103,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       cmpColOfficial: "Official Store (Minecraft)",
       cmpColZwush: "Zwush Store (Minecoins)",
       cmpMethodOfficial: "Direct purchase + store tax",
-      cmpMethodZwush: "Instant Official Redeem Code",
+      cmpMethodZwush: "Instant Redeem Code",
       catalogTitle: "Minecoins Top Up Catalog",
-      catalogSubtitle: "Select any official Bedrock Minecoins pack to order redeem codes (no Gamertag needed).",
+      catalogSubtitle: "Select any Bedrock Minecoins pack to order redeem codes (no Gamertag needed).",
       catalogSearchPlaceholder: "Search Minecoins packs...",
       unavailableShort: "Not available yet",
       unavailableMinecoinsTitle: "Minecoins Catalog Not Available Yet",
@@ -116,28 +116,28 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       backToHiveBtn: "← Back to The Hive Gift",
     },
     zh: {
-      heroBadge: "官方 Minecraft 基岩版 Minecoins • 24/7 发码",
+      heroBadge: "Minecraft 基岩版 Minecoins • 24/7 自动发码",
       heroTitleHtml: '充值基岩版 Minecoins <span class="text-[#2D8CFF]">更省钱 · 即时发码</span>',
       heroSubtitle:
-        "无需信用卡或额外商店税费。选择 Minecoins 套餐并完成付款，即可获得官方兑换码，无需 Gamertag，也无需微软密码。",
+        "无需信用卡或额外商店税费。选择 Minecoins 套餐并完成付款，即可获得 Minecoins 兑换码，无需 Gamertag，也无需微软密码。",
       heroPrimaryBtn: "选择 Minecoins 套餐 →",
-      stepsNoPassword: "无需 Gamertag 或微软密码，付款后直接获取官方兑换码。",
+      stepsNoPassword: "无需 Gamertag 或微软密码，付款后直接获取兑换码。",
       step1Title: "选择 Minecoins 套餐",
       step1Desc: "从服务器实时目录中选择所需的 Minecoins 套餐。",
       step2Title: "确认订单",
       step2Desc: "无需填写 Gamertag，选择对应套餐即可确认下单。",
       step3Title: "完成支付",
       step3Desc: "使用电子钱包或手机银行扫码完成 QRIS 付款。",
-      step4Title: "获取并兑换官方代码",
-      step4Desc: "获取官方 Minecoins 兑换码并前往 minecraft.net/redeem 兑换。",
+      step4Title: "获取并兑换代码",
+      step4Desc: "获取 Minecoins 兑换码并前往 minecraft.net/redeem 兑换。",
       compareDescWithTax: "选择下方 Minecoins 套餐，对比官方商店价格（含 {tax}）与 Zwush Store 净价。",
       compareDescNoTax: "选择下方 Minecoins 套餐，直接对比官方商店与 Zwush Store 价格。",
       cmpColOfficial: "官方商店 (Minecraft)",
       cmpColZwush: "Zwush Store (Minecoins)",
       cmpMethodOfficial: "官方直充 + 税费",
-      cmpMethodZwush: "官方兑换码即时发放",
+      cmpMethodZwush: "兑换码即时发放",
       catalogTitle: "Minecoins 充值目录",
-      catalogSubtitle: "点击任意套餐即可下单官方兑换码（无需 Gamertag）。",
+      catalogSubtitle: "点击任意套餐即可下单兑换码（无需 Gamertag）。",
       catalogSearchPlaceholder: "搜索 Minecoins 套餐...",
       unavailableShort: "暂未开放",
       unavailableMinecoinsTitle: "Minecoins 目录暂未开放",
@@ -147,28 +147,28 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       backToHiveBtn: "← 返回 The Hive 礼物",
     },
     ja: {
-      heroBadge: "公式 Minecraft 統合版 Minecoins • 24時間コード発行",
+      heroBadge: "Minecraft 統合版 Minecoins • 24時間コード発行",
       heroTitleHtml: 'Minecoins チャージを <span class="text-[#2D8CFF]">もっとお得に・即時発行</span>',
       heroSubtitle:
-        "クレジットカード不要。パックを選んで支払うだけで公式引き換えコードをお届けします。ゲーマータグも Microsoft パスワードも不要です。",
+        "クレジットカード不要。パックを選んで支払うだけで引き換えコードをお届けします。ゲーマータグも Microsoft パスワードも不要です。",
       heroPrimaryBtn: "Minecoins パックを見る →",
-      stepsNoPassword: "ゲーマータグ・Microsoft パスワード不要で、公式引き換えコードを直接発行。",
+      stepsNoPassword: "ゲーマータグ・Microsoft パスワード不要で、引き換えコードを直接発行。",
       step1Title: "Minecoins パックを選択",
       step1Desc: "サーバーから取得した最新の Minecoins パックを選択します。",
       step2Title: "注文内容を確認",
       step2Desc: "ゲーマータグは不要です。ご希望のパックを選択して確認します。",
       step3Title: "お支払いを完了",
       step3Desc: "QRIS 等でお支払いを完了します。",
-      step4Title: "公式コードを受け取る",
-      step4Desc: "受け取った公式引き換えコードは minecraft.net/redeem で利用できます。",
+      step4Title: "引き換えコードを受け取る",
+      step4Desc: "受け取った引き換えコードは minecraft.net/redeem で利用できます。",
       compareDescWithTax: "下の Minecoins パックを選び、公式ストア価格（{tax} 込み）と Zwush Store を比較してください。",
       compareDescNoTax: "下の Minecoins パックを選び、公式ストアと Zwush Store の価格を比較してください。",
       cmpColOfficial: "公式ストア (Minecraft)",
       cmpColZwush: "Zwush Store (Minecoins)",
       cmpMethodOfficial: "公式購入 + ストア税",
-      cmpMethodZwush: "公式引き換えコード発行",
+      cmpMethodZwush: "引き換えコード即時発行",
       catalogTitle: "Minecoins チャージ一覧",
-      catalogSubtitle: "パックをクリックして公式コードをご注文いただけます（ゲーマータグ不要）。",
+      catalogSubtitle: "パックをクリックして引き換えコードをご注文いただけます（ゲーマータグ不要）。",
       catalogSearchPlaceholder: "Minecoins パックを検索...",
       unavailableShort: "未対応・準備中",
       unavailableMinecoinsTitle: "Minecoins カタログは現在利用できません",
@@ -179,28 +179,28 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       backToHiveBtn: "← The Hive ギフトへ戻る",
     },
     ko: {
-      heroBadge: "공식 Minecraft 베드락 Minecoins • 24/7 리딤 코드",
+      heroBadge: "Minecraft 베드락 Minecoins • 24/7 리딤 코드",
       heroTitleHtml: '베드락 Minecoins 충전 <span class="text-[#2D8CFF]">더 저렴하고 즉시 발급</span>',
       heroSubtitle:
-        "신용카드나 추가 수수료 없이 패키지를 선택하고 결제하면 공식 리딤 코드를 받아볼 수 있습니다. 게이머태그와 Microsoft 비밀번호가 필요 없습니다.",
+        "신용카드나 추가 수수료 없이 패키지를 선택하고 결제하면 Minecoins 리딤 코드를 받아볼 수 있습니다. 게이머태그와 Microsoft 비밀번호가 필요 없습니다.",
       heroPrimaryBtn: "Minecoins 패키지 보기 →",
-      stepsNoPassword: "게이머태그 및 Microsoft 비밀번호 불필요, 공식 리딤 코드 즉시 발급.",
+      stepsNoPassword: "게이머태그 및 Microsoft 비밀번호 불필요, 리딤 코드 즉시 발급.",
       step1Title: "Minecoins 패키지 선택",
       step1Desc: "서버 실시간 카탈로그에서 원하는 Minecoins 패키지를 선택하세요.",
       step2Title: "주문 확인",
       step2Desc: "게이머태그는 필요 없습니다. 원하는 패키지를 선택해 주문을 진행하세요.",
       step3Title: "결제 완료",
       step3Desc: "QRIS 등 간편 결제로 결제를 완료하세요.",
-      step4Title: "공식 리딤 코드 수령",
-      step4Desc: "받은 공식 리딤 코드는 minecraft.net/redeem 에서 바로 등록할 수 있습니다.",
+      step4Title: "리딤 코드 수령",
+      step4Desc: "받은 리딤 코드는 minecraft.net/redeem 에서 바로 등록할 수 있습니다.",
       compareDescWithTax: "아래 Minecoins 패키지를 선택해 공식 스토어 가격({tax} 포함)과 Zwush Store를 비교하세요.",
       compareDescNoTax: "아래 Minecoins 패키지를 선택해 공식 스토어와 Zwush Store 가격을 비교하세요.",
       cmpColOfficial: "공식 스토어 (Minecraft)",
       cmpColZwush: "Zwush Store (Minecoins)",
       cmpMethodOfficial: "직접 구매 + 스토어 세금",
-      cmpMethodZwush: "공식 리딤 코드 발급",
+      cmpMethodZwush: "리딤 코드 즉시 발급",
       catalogTitle: "Minecoins 충전 카탈로그",
-      catalogSubtitle: "패키지를 클릭해 공식 리딤 코드를 주문할 수 있습니다 (게이머태그 불필요).",
+      catalogSubtitle: "패키지를 클릭해 리딤 코드를 주문할 수 있습니다 (게이머태그 불필요).",
       catalogSearchPlaceholder: "Minecoins 패키지 검색...",
       unavailableShort: "준비 중",
       unavailableMinecoinsTitle: "Minecoins 카탈로그 준비 중",
@@ -3105,6 +3105,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       };
       if (feedback) feedback.classList.add("hidden");
       updateModalPriceSummary();
+      if (!silent) seasonalThemeEngine.triggerVoucherSparkle();
     } catch {
       if (seq !== voucherValidateSeq || !currentModalItem || currentModalItem.name !== targetItemName) {
         return;
@@ -3426,16 +3427,23 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const s1 = document.getElementById("checkoutStep1");
     const s2 = document.getElementById("checkoutStep2");
     const s3 = document.getElementById("checkoutStep3");
+    const wasStep3Hidden = s3 ? s3.classList.contains("hidden") : false;
     if (s1) s1.classList.toggle("hidden", step !== 1);
     if (s2) s2.classList.toggle("hidden", step !== 2);
     if (s3) s3.classList.toggle("hidden", step !== 3);
     const activeStep = step === 1 ? s1 : step === 2 ? s2 : s3;
     replayAnimation(activeStep, "zwush-step-enter");
+    if (step === 3 && wasStep3Hidden && !returnToHistoryOnCheckoutClose) {
+      seasonalThemeEngine.triggerSuccessCelebration();
+    } else if (step !== 3) {
+      seasonalThemeEngine.stopSuccessCelebration();
+    }
   }
 
   function closeCheckoutModal() {
     if (pollIntervalId) clearInterval(pollIntervalId);
     if (countdownIntervalId) clearInterval(countdownIntervalId);
+    seasonalThemeEngine.stopSuccessCelebration();
     clearAppliedVoucherState(true);
     const shouldReturnToHistory = returnToHistoryOnCheckoutClose;
     returnToHistoryOnCheckoutClose = false;

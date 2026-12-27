@@ -9,6 +9,15 @@ export const ZWUSH_EVENT_THEMES = {
   default: {
     sym: "",
     particleKind: "voxel",
+    sparkColors: ["#FECD35", "#34D399", "#38BDF8", "#FFFFFF"],
+    sendingIcon:
+      '<svg viewBox="0 0 48 48" class="w-11 h-11 zwush-mini-bob" fill="none">' +
+      '<rect x="8" y="18" width="32" height="24" rx="3" fill="#2D8CFF" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="6" y="13" width="36" height="7" rx="2" fill="#60A5FA" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="21" y="13" width="6" height="29" fill="#FECD35"/>' +
+      '<rect x="14" y="7" width="9" height="6" rx="1.5" fill="#FECD35" stroke="#0F172A" stroke-width="2"/>' +
+      '<rect x="25" y="7" width="9" height="6" rx="1.5" fill="#FECD35" stroke="#0F172A" stroke-width="2"/>' +
+      "</svg>",
     cubeeProp: "",
     skyProps: "",
     islandProps: "",
@@ -21,6 +30,16 @@ export const ZWUSH_EVENT_THEMES = {
   christmas: {
     sym: "❄",
     particleKind: "christmas",
+    sparkColors: ["#BAE6FD", "#38BDF8", "#FDE047", "#F87171", "#FFFFFF"],
+    sendingIcon:
+      '<svg viewBox="0 0 48 48" class="w-11 h-11 zwush-mini-bob" fill="none">' +
+      '<rect x="8" y="18" width="32" height="24" rx="3" fill="#DC2626" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="6" y="13" width="36" height="7" rx="2" fill="#EF4444" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="21" y="13" width="6" height="29" fill="#FECD35"/>' +
+      '<rect x="14" y="7" width="9" height="6" rx="1.5" fill="#FECD35" stroke="#0F172A" stroke-width="2"/>' +
+      '<rect x="25" y="7" width="9" height="6" rx="1.5" fill="#FECD35" stroke="#0F172A" stroke-width="2"/>' +
+      '<rect x="8" y="11" width="12" height="3.5" rx="1" fill="#F8FAFC"/>' +
+      "</svg>",
     cubeeProp:
       '<polygon points="274,82 308,52 338,82" fill="#DC2626" stroke="#0F172A" stroke-width="3"/><rect x="270" y="78" width="72" height="9" rx="4" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/><circle cx="308" cy="50" r="6" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/><rect x="276" y="132" width="62" height="7" rx="2" fill="#DC2626" stroke="#0F172A" stroke-width="2"/><rect x="288" y="132" width="12" height="13" rx="2" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>',
     skyProps:
@@ -112,6 +131,15 @@ export const ZWUSH_EVENT_THEMES = {
   summer: {
     sym: "☀",
     particleKind: "summer",
+    sparkColors: ["#FDE047", "#F59E0B", "#22D3EE", "#FB7185", "#4ADE80"],
+    sendingIcon:
+      '<svg viewBox="0 0 48 48" class="w-11 h-11 zwush-mini-bob" fill="none">' +
+      '<rect x="8" y="18" width="32" height="24" rx="3" fill="#06B6D4" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="6" y="13" width="36" height="7" rx="2" fill="#22D3EE" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="21" y="13" width="6" height="29" fill="#FDE047"/>' +
+      '<rect x="14" y="7" width="9" height="6" rx="1.5" fill="#FB923C" stroke="#0F172A" stroke-width="2"/>' +
+      '<rect x="25" y="7" width="9" height="6" rx="1.5" fill="#FB923C" stroke="#0F172A" stroke-width="2"/>' +
+      "</svg>",
     cubeeProp:
       '<rect x="277" y="99" width="15" height="10" rx="1" fill="#0F172A"/><rect x="295" y="99" width="15" height="10" rx="1" fill="#0F172A"/><rect x="292" y="102" width="3" height="3" fill="#0F172A"/><rect x="279" y="101" width="6" height="3" fill="#38BDF8"/><rect x="297" y="101" width="6" height="3" fill="#38BDF8"/>',
     skyProps:
@@ -163,6 +191,16 @@ export const ZWUSH_EVENT_THEMES = {
   halloween: {
     sym: "🎃",
     particleKind: "halloween",
+    sparkColors: ["#F97316", "#A855F7", "#FEF08A", "#C084FC", "#FB923C"],
+    sendingIcon:
+      '<svg viewBox="0 0 48 48" class="w-11 h-11 zwush-mini-bob" fill="none">' +
+      '<rect x="8" y="15" width="32" height="26" rx="4" fill="#EA580C" stroke="#0F172A" stroke-width="2.5"/>' +
+      '<rect x="21" y="8" width="6" height="8" rx="1.5" fill="#15803D" stroke="#0F172A" stroke-width="2"/>' +
+      '<g class="zwush-mini-flicker">' +
+      '<rect x="14" y="23" width="6" height="5" fill="#FEF08A"/>' +
+      '<rect x="28" y="23" width="6" height="5" fill="#FEF08A"/>' +
+      '<rect x="15" y="32" width="18" height="4" fill="#FEF08A"/>' +
+      "</g></svg>",
     cubeeProp:
       '<polygon points="274,82 308,44 338,82" fill="#581C87" stroke="#0F172A" stroke-width="3"/><rect x="266" y="76" width="82" height="9" rx="3" fill="#7E22CE" stroke="#0F172A" stroke-width="2.5"/><rect x="284" y="70" width="44" height="6" fill="#F97316"/><rect x="302" y="69" width="8" height="8" fill="#FECD35" stroke="#0F172A" stroke-width="1.5"/>',
     skyProps:
@@ -466,11 +504,26 @@ export function createSeasonalThemeEngine() {
       });
     }
 
+    const sym = safe.symbol || t.sym || "";
     const symEl = document.getElementById("zwushEventSym");
     if (symEl) {
-      const sym = safe.symbol || t.sym || "";
       symEl.textContent = sym;
       symEl.classList.toggle("hidden", !sym);
+    }
+    const modalSymEl = document.getElementById("modalSeasonSym");
+    if (modalSymEl) {
+      modalSymEl.textContent = sym;
+      modalSymEl.classList.toggle("hidden", !sym);
+    }
+    const receiptCornerEl = document.getElementById("receiptSeasonCornerIcon");
+    if (receiptCornerEl) {
+      receiptCornerEl.textContent = sym;
+      receiptCornerEl.classList.toggle("hidden", !sym);
+    }
+    const sendingIconEl = document.getElementById("qrisPaidSeasonIcon");
+    if (sendingIconEl) {
+      sendingIconEl.innerHTML = t.sendingIcon || "";
+      sendingIconEl.classList.toggle("hidden", !t.sendingIcon);
     }
     const cubeeEl = document.getElementById("zwushCubeeProp");
     if (cubeeEl) cubeeEl.innerHTML = t.cubeeProp || "";
@@ -494,6 +547,134 @@ export function createSeasonalThemeEngine() {
     startLoop();
   }
 
+  let celebrateRafId = null;
+
+  function isMotionAllowed() {
+    if (!fxEnabled || perfTier === "low") return false;
+    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return false;
+    }
+    return true;
+  }
+
+  function triggerVoucherSparkle() {
+    const banner = document.getElementById("activeVoucherBanner");
+    if (banner && !banner.classList.contains("hidden")) {
+      banner.classList.remove("zwush-voucher-pop");
+      void banner.offsetWidth;
+      banner.classList.add("zwush-voucher-pop");
+    }
+    if (!isMotionAllowed()) return;
+    const anchor = document.getElementById("voucherSparkAnchor");
+    if (!anchor) return;
+    const t = ZWUSH_EVENT_THEMES[currentEvent] || ZWUSH_EVENT_THEMES.default;
+    const colors = t.sparkColors || ZWUSH_EVENT_THEMES.default.sparkColors;
+    const count = perfTier === "high" ? 12 : 8;
+    for (let i = 0; i < count; i++) {
+      const dot = document.createElement("span");
+      dot.className = "zwush-spark";
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const dist = 20 + Math.random() * 30;
+      dot.style.left = `${15 + Math.random() * 70}%`;
+      dot.style.top = "50%";
+      dot.style.background = colors[i % colors.length];
+      dot.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+      dot.style.setProperty("--dy", `${Math.sin(angle) * dist - 10}px`);
+      anchor.appendChild(dot);
+      setTimeout(() => dot.remove(), 680);
+    }
+  }
+
+  function stopSuccessCelebration() {
+    if (celebrateRafId) {
+      cancelAnimationFrame(celebrateRafId);
+      celebrateRafId = null;
+    }
+    const canvas = document.getElementById("modalCelebrateCanvas");
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function triggerSuccessCelebration() {
+    stopSuccessCelebration();
+    if (!isMotionAllowed()) return;
+    const canvas = document.getElementById("modalCelebrateCanvas");
+    const panel = canvas ? canvas.parentElement : null;
+    if (!canvas || !panel) return;
+
+    const w = panel.clientWidth || 360;
+    const h = panel.clientHeight || 480;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const t = ZWUSH_EVENT_THEMES[currentEvent] || ZWUSH_EVENT_THEMES.default;
+    const colors = t.sparkColors || ZWUSH_EVENT_THEMES.default.sparkColors;
+    const cx = w * 0.5;
+    const cy = 134;
+    const count = perfTier === "high" ? 36 : 22;
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.45;
+      const speed = 2.3 + Math.random() * 4.6;
+      pts.push({
+        x: cx + (Math.random() - 0.5) * 20,
+        y: cy + (Math.random() - 0.5) * 14,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.1,
+        size: 4 + Math.floor(Math.random() * 3),
+        color: colors[i % colors.length],
+        crystal: currentEvent === "christmas" && i % 4 === 0,
+        bat: currentEvent === "halloween" && i % 9 === 0,
+      });
+    }
+
+    const startTs = performance.now();
+    function frame(ts) {
+      const dt = ts - startTs;
+      ctx.clearRect(0, 0, w, h);
+      if (dt > 1950 || document.hidden) {
+        celebrateRafId = null;
+        return;
+      }
+      const alpha = dt > 1300 ? Math.max(0, 1 - (dt - 1300) / 650) : 1;
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += currentEvent === "christmas" ? 0.08 : 0.14;
+        p.vx *= 0.985;
+        const rx = p.x | 0;
+        const ry = p.y | 0;
+        if (p.crystal) {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(rx - 3, ry, 9, 3);
+          ctx.fillRect(rx, ry - 3, 3, 9);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(rx, ry, 3, 3);
+        } else if (p.bat) {
+          ctx.fillStyle = "#18181B";
+          ctx.fillRect(rx - 5, ry, 4, 3);
+          ctx.fillRect(rx + 2, ry, 4, 3);
+          ctx.fillRect(rx - 2, ry + 1, 5, 4);
+          ctx.fillStyle = "#F97316";
+          ctx.fillRect(rx - 1, ry + 2, 1, 1);
+          ctx.fillRect(rx + 1, ry + 2, 1, 1);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(rx, ry, p.size, p.size);
+        }
+      }
+      ctx.globalAlpha = 1;
+      celebrateRafId = requestAnimationFrame(frame);
+    }
+    celebrateRafId = requestAnimationFrame(frame);
+  }
+
   function init() {
     if (initialized) return;
     initialized = true;
@@ -505,6 +686,7 @@ export function createSeasonalThemeEngine() {
           cancelAnimationFrame(rafId);
           rafId = null;
         }
+        stopSuccessCelebration();
       } else if (fxEnabled) {
         startLoop();
       }
@@ -542,5 +724,8 @@ export function createSeasonalThemeEngine() {
   return {
     init,
     applyServerThemeConfig,
+    triggerVoucherSparkle,
+    triggerSuccessCelebration,
+    stopSuccessCelebration,
   };
 }
