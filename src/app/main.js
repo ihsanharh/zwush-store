@@ -2849,7 +2849,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         return `
           <article
             data-item-id="${escapeHtml(item.id)}"
-            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col justify-between gap-3 shadow-sm min-w-0${spotlightItemId === item.id ? " zwush-card-spotlight" : ""}"
+            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col gap-2.5 sm:gap-3 shadow-sm min-w-0${spotlightItemId === item.id ? " zwush-card-spotlight" : ""}"
           >
             <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-3"} border border-[#15284D] flex items-center justify-center overflow-hidden">
               <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
@@ -2872,7 +2872,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
               </div>
             </div>
 
-            <div class="pt-2.5 border-t border-[#15284D] space-y-2.5">
+            <div class="mt-auto pt-2.5 border-t border-[#15284D] space-y-2.5">
               <div class="min-w-0 space-y-1">
                 ${
                   strikeFormatted
@@ -2885,8 +2885,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 }
                 ${
                   hasHiveEventSale
-                    ? `<div class="flex items-center gap-1 min-w-0">
-                        <span class="inline-flex flex-wrap items-center gap-x-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-tight max-w-full" title="${escapeHtml(ip.hiveEventName || "Hive Event Sale")}"><span>⚡ ${escapeHtml(ip.hiveEventName || "Hive Event")}</span><span class="shrink-0">-${ip.hiveEventDiscountPercent}%</span></span>
+                    ? `<div class="flex items-center min-w-0">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight max-w-full" title="${escapeHtml(ip.hiveEventName || "Hive Event Sale")}"><span class="truncate min-w-0">⚡ ${escapeHtml(ip.hiveEventName || "Hive Event")}</span><span class="font-mono font-black shrink-0">-${ip.hiveEventDiscountPercent}%</span></span>
                       </div>`
                     : ""
                 }

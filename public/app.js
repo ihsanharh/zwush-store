@@ -162,7 +162,7 @@ function k(A){return String(A||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").re
       `;return}let K=$.length,Q=Math.max(1,Math.ceil(K/a1));K0=Math.min(Math.max(1,K0),Q);let q=(K0-1)*a1,_=$.slice(q,q+a1);if(J.innerHTML=_.map((N)=>{let W=N.isMinecoinProduct?{label:N.badge||"COINS",cls:"bg-amber-500/20 border-amber-500/40 text-amber-300"}:D4(N.category,N.name),G=N.displayName||N.name,j=N.pricing,w=Boolean(y?.valid&&j&&Number(j.voucherDiscountIdr)>0),H=Boolean(j&&Number(j.hiveEventDiscountPercent)>0&&Number(j.hiveEventDiscountDisplay)>0),h=j?Number(w||H?j.totalSavedPercent:j.storeDiscountPercent)||0:0,b=j?l(j.officialTotalDisplay,j.currency):D(N.price),M=j?l(j.storePriceDisplay,j.currency):D(N.price),I=j?l(w?j.finalPriceDisplay:j.storePriceDisplay,j.currency):D(N.price),C=h>0?b:w&&j&&Number(j.storePriceDisplay)>Number(j.finalPriceDisplay)?M:"",i=X4(N.imageUrl)||N.imageUrl&&N.imageUrl.startsWith("/api/catalog/"),s=`<div class="${N.imageUrl?"hidden ":""}w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-sky-300">${k(W.label)}</div>`,F0=N.imageUrl?i?`<img src="${k(N.imageUrl)}" alt="${k(G)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${s}<div class="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/75 via-slate-950/30 to-transparent"></div>`:`<img src="${k(N.imageUrl)}" alt="${k(G)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-20 h-20 sm:w-24 sm:h-24 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${s}`:s;return`
           <article
             data-item-id="${k(N.id)}"
-            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col justify-between gap-3 shadow-sm min-w-0${h2===N.id?" zwush-card-spotlight":""}"
+            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col gap-2.5 sm:gap-3 shadow-sm min-w-0${h2===N.id?" zwush-card-spotlight":""}"
           >
             <div class="relative aspect-video rounded-xl zwush-item-stage ${i?"zwush-stage-banner":"p-3"} border border-[#15284D] flex items-center justify-center overflow-hidden">
               <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${W.cls}">${k(W.label)}</span>
@@ -177,15 +177,15 @@ function k(A){return String(A||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").re
               </div>
             </div>
 
-            <div class="pt-2.5 border-t border-[#15284D] space-y-2.5">
+            <div class="mt-auto pt-2.5 border-t border-[#15284D] space-y-2.5">
               <div class="min-w-0 space-y-1">
                 ${C?`<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                         ${h>0?`<span class="text-[10px] text-slate-500 shrink-0">${k(U("storeWord"))}</span>`:""}
                         <span class="font-mono text-[11px] text-slate-500 line-through">${C}</span>
                         ${h>0?`<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${h}%</span>`:""}
                       </div>`:""}
-                ${H?`<div class="flex items-center gap-1 min-w-0">
-                        <span class="inline-flex flex-wrap items-center gap-x-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-tight max-w-full" title="${k(j.hiveEventName||"Hive Event Sale")}"><span>⚡ ${k(j.hiveEventName||"Hive Event")}</span><span class="shrink-0">-${j.hiveEventDiscountPercent}%</span></span>
+                ${H?`<div class="flex items-center min-w-0">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight max-w-full" title="${k(j.hiveEventName||"Hive Event Sale")}"><span class="truncate min-w-0">⚡ ${k(j.hiveEventName||"Hive Event")}</span><span class="font-mono font-black shrink-0">-${j.hiveEventDiscountPercent}%</span></span>
                       </div>`:""}
                 <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <div class="font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight">${I}</div>
