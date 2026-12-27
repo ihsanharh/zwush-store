@@ -2525,8 +2525,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         const hasVoucherDiscount = Boolean(
           activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
         );
+        const hasHiveEventSale = Boolean(
+          ip && Number(ip.hiveEventDiscountPercent) > 0 && Number(ip.hiveEventDiscountDisplay) > 0
+        );
         const savePct = ip
-          ? Number(hasVoucherDiscount ? ip.totalSavedPercent : ip.storeDiscountPercent) || 0
+          ? Number(hasVoucherDiscount || hasHiveEventSale ? ip.totalSavedPercent : ip.storeDiscountPercent) || 0
           : 0;
         const officialFormatted = ip
           ? formatServerMoney(ip.officialTotalDisplay, ip.currency)
@@ -2576,13 +2579,20 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             </div>
 
             <div class="pt-2.5 border-t border-[#15284D] space-y-2.5">
-              <div class="min-w-0">
+              <div class="min-w-0 space-y-1">
                 ${
                   strikeFormatted
                     ? `<div class="flex items-center gap-1.5 min-w-0">
                         ${savePct > 0 ? `<span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>` : ""}
                         <span class="font-mono text-[11px] text-slate-500 line-through truncate">${strikeFormatted}</span>
                         ${savePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>` : ""}
+                      </div>`
+                    : ""
+                }
+                ${
+                  hasHiveEventSale
+                    ? `<div class="flex items-center gap-1 min-w-0">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[9px] font-extrabold text-amber-300 leading-none truncate max-w-full" title="${escapeHtml(ip.hiveEventName || "Hive Event Sale")}">⚡ ${escapeHtml(ip.hiveEventName || "Hive Event")} -${ip.hiveEventDiscountPercent}%</span>
                       </div>`
                     : ""
                 }
@@ -2815,6 +2825,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const cur = p?.currency || currentModalItem.currency || activeRegion.currency || "IDR";
     const storeDiscount = Number(p?.storeDiscountDisplay) || 0;
     const storeDiscountPct = Number(p?.storeDiscountPercent) || 0;
+    const hiveEventName = p?.hiveEventName || null;
+    const hiveEventPct = Number(p?.hiveEventDiscountPercent) || 0;
+    const hiveEventDiscount = Number(p?.hiveEventDiscountDisplay) || 0;
+    const hasAnyOfficialDiscount = storeDiscount > 0 || hiveEventDiscount > 0;
     const voucherDiscountIdr = Number(p?.voucherDiscountIdr ?? appliedVoucher?.discountNominal) || 0;
     const voucherDiscountDisplay = Number(p?.voucherDiscountDisplay) || 0;
     const officialTotalDisplay = Number(p?.officialTotalDisplay ?? p?.storePriceDisplay ?? currentModalItem.price) || 0;
@@ -2828,6 +2842,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const activeBanner = document.getElementById("activeVoucherBanner");
     const officialLabel = document.getElementById("summaryOfficialLabel");
     const officialValue = document.getElementById("summaryOfficialValue");
+    const hiveEventRow = document.getElementById("summaryHiveEventRow");
+    const hiveEventLabel = document.getElementById("summaryHiveEventLabel");
+    const hiveEventValue = document.getElementById("summaryHiveEventValue");
     const storeDiscountRow = document.getElementById("summaryStoreDiscountRow");
     const storeDiscountLabel = document.getElementById("summaryStoreDiscountLabel");
     const storeDiscountValue = document.getElementById("summaryStoreDiscountValue");
@@ -2836,19 +2853,31 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
     if (officialLabel) {
       officialLabel.textContent =
-        storeDiscount > 0
+        hasAnyOfficialDiscount
           ? tr("summaryOfficialLabel")
           : tr("summaryItemPriceLabel");
     }
     if (officialValue) {
       officialValue.textContent = formatServerMoney(
-        storeDiscount > 0 ? officialTotalDisplay : storePriceDisplay,
+        hasAnyOfficialDiscount ? officialTotalDisplay : storePriceDisplay,
         cur
       );
       officialValue.className =
-        storeDiscount > 0
+        hasAnyOfficialDiscount
           ? "font-mono text-slate-400 line-through"
           : "font-mono text-slate-200";
+    }
+
+    if (hiveEventRow && hiveEventLabel && hiveEventValue) {
+      if (hiveEventPct > 0 && hiveEventDiscount > 0) {
+        hiveEventRow.classList.remove("hidden");
+        hiveEventRow.classList.add("flex");
+        hiveEventLabel.textContent = `${hiveEventName || "Diskon Event The Hive"} (-${hiveEventPct}%)`;
+        hiveEventValue.textContent = `- ${formatServerMoney(hiveEventDiscount, cur)}`;
+      } else {
+        hiveEventRow.classList.add("hidden");
+        hiveEventRow.classList.remove("flex");
+      }
     }
 
     if (storeDiscountRow && storeDiscountLabel && storeDiscountValue) {
