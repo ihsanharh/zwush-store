@@ -43,6 +43,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
   let catalogItems = [];
   let catalogLoadState = "loading"; // "loading" | "ready" | "empty" | "error"
   let activeStoreMode = "hive"; // "hive" | "minecoins"
+  let activeHiveSaleMeta = null;
 
   const STORE_MODE_UI_I18N = {
     id: {
@@ -303,12 +304,14 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     applyStoreModeSectionCopy();
     if (changed || options.forceReload) {
       catalogItems = [];
+      activeHiveSaleMeta = null;
       selectedCompareItemId = null;
       activeCatalogCategory = "all";
       currentCatalogPage = 1;
       lastCategoryTabsKey = "";
       catalogLoadState = "loading";
       renderComparisonTable();
+      renderHiveSaleShowcase();
       renderCatalog();
       if (storefrontConfigState === "ready") void hydrateFromBackend();
     }
@@ -916,6 +919,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         }
         if (data.success && Array.isArray(data.items) && data.items.length > 0) {
           loadedCatalogCurrency = (data.currency || reqCurrency).toUpperCase();
+          activeHiveSaleMeta =
+            activeStoreMode === "hive" && data.hiveSale && typeof data.hiveSale === "object"
+              ? data.hiveSale
+              : null;
           if (data.voucher && typeof data.voucher === "object") {
             if (data.voucher.valid) {
               activeCatalogVoucher = data.voucher;
@@ -992,6 +999,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
           catalogLoadState = "ready";
           updateDynamicCatalogCounts();
           renderComparisonTable();
+          renderHiveSaleShowcase();
           renderCatalog();
           renderPromoCarousel();
         }
@@ -1002,10 +1010,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       const httpHandledEmpty =
         catRes.status === "fulfilled" && (catRes.value.ok || catRes.value.status === 404 || catRes.value.status === 403);
       catalogItems = [];
+      activeHiveSaleMeta = null;
       selectedCompareItemId = null;
       catalogLoadState = httpHandledEmpty ? "empty" : "error";
       updateDynamicCatalogCounts();
       renderComparisonTable();
+      renderHiveSaleShowcase();
       renderCatalog();
     }
 
@@ -1636,6 +1646,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     renderHeroStats();
     renderCurrentLiveFeed();
     renderComparisonTable();
+    renderHiveSaleShowcase();
     renderCatalog();
     renderPromoCarousel();
     if (currentModalItem) {
@@ -2392,6 +2403,276 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
 
     return Boolean(dl.voucher);
+  }
+
+  let hiveSaleShowcaseBound = false;
+  let hiveSaleLastAnnouncedIdx = -1;
+  let hiveSaleScrollDebounceTimer = null;
+  let hiveSaleSlideCount = 0;
+
+  function syncHiveSaleShowcaseNavState(announceStatus = false) {
+    const track = document.getElementById("hiveSaleShowcaseTrack");
+    const controls = document.getElementById("hiveSaleShowcaseControls");
+    const prevBtn = document.getElementById("hiveSalePrevBtn");
+    const nextBtn = document.getElementById("hiveSaleNextBtn");
+    const statusEl = document.getElementById("hiveSaleShowcaseStatus");
+    if (!track || !controls || !prevBtn || !nextBtn) return;
+
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    const hasOverflow = maxScroll > 6;
+    if (!hasOverflow) {
+      controls.classList.add("hidden");
+      controls.classList.remove("flex");
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      return;
+    }
+
+    controls.classList.remove("hidden");
+    controls.classList.add("flex");
+
+    const atStart = track.scrollLeft <= 2;
+    const atEnd = track.scrollLeft >= maxScroll - 2;
+    const activeEl = document.activeElement;
+
+    prevBtn.disabled = atStart;
+    nextBtn.disabled = atEnd;
+
+    if (atStart && activeEl === prevBtn && !nextBtn.disabled) {
+      nextBtn.focus();
+    } else if (atEnd && activeEl === nextBtn && !prevBtn.disabled) {
+      prevBtn.focus();
+    }
+
+    if (announceStatus && statusEl && hiveSaleSlideCount > 0) {
+      const slides = track.querySelectorAll(".zwush-sale-slide");
+      if (slides.length > 0) {
+        let nearestIdx = 0;
+        let minDist = Infinity;
+        const trackLeft = track.scrollLeft;
+        for (let i = 0; i < slides.length; i++) {
+          const dist = Math.abs(slides[i].offsetLeft - trackLeft);
+          if (dist < minDist) {
+            minDist = dist;
+            nearestIdx = i;
+          }
+        }
+        if (nearestIdx !== hiveSaleLastAnnouncedIdx) {
+          hiveSaleLastAnnouncedIdx = nearestIdx;
+          statusEl.textContent = isIdLang()
+            ? `Item promo ${nearestIdx + 1} dari ${hiveSaleSlideCount}`
+            : `Promo item ${nearestIdx + 1} of ${hiveSaleSlideCount}`;
+        }
+      }
+    }
+  }
+
+  function bindHiveSaleShowcaseEvents() {
+    if (hiveSaleShowcaseBound) return;
+    const track = document.getElementById("hiveSaleShowcaseTrack");
+    if (!track) return;
+    hiveSaleShowcaseBound = true;
+
+    const onSettled = () => syncHiveSaleShowcaseNavState(true);
+    if ("onscrollend" in window) {
+      track.addEventListener("scrollend", onSettled, { passive: true });
+    } else {
+      track.addEventListener(
+        "scroll",
+        () => {
+          if (hiveSaleScrollDebounceTimer) clearTimeout(hiveSaleScrollDebounceTimer);
+          hiveSaleScrollDebounceTimer = setTimeout(onSettled, 140);
+        },
+        { passive: true }
+      );
+    }
+
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(() => syncHiveSaleShowcaseNavState(false));
+      ro.observe(track);
+    } else {
+      window.addEventListener("resize", () => syncHiveSaleShowcaseNavState(false), { passive: true });
+    }
+  }
+
+  function stepHiveSaleShowcase(dir) {
+    const track = document.getElementById("hiveSaleShowcaseTrack");
+    if (!track) return;
+    const firstSlide = track.querySelector(".zwush-sale-slide");
+    const gap = parseFloat(window.getComputedStyle(track).columnGap || window.getComputedStyle(track).gap || "14") || 14;
+    const stepPx = firstSlide ? Math.max(180, firstSlide.offsetWidth + gap) : Math.max(220, Math.round(track.clientWidth * 0.78));
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollBy({
+      left: (dir < 0 ? -1 : 1) * stepPx,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
+
+  function renderHiveSaleShowcase() {
+    const section = document.getElementById("hiveSaleShowcaseSection");
+    const track = document.getElementById("hiveSaleShowcaseTrack");
+    if (!section || !track) return;
+
+    const showAllowed = activeHiveSaleMeta ? activeHiveSaleMeta.showShowcase !== false : true;
+    const saleItems =
+      activeStoreMode === "hive" && showAllowed
+        ? catalogItems.filter((item) => {
+            const ip = item.pricing;
+            return Boolean(ip && Number(ip.hiveEventDiscountPercent) > 0 && Number(ip.hiveEventDiscountDisplay) > 0);
+          })
+        : [];
+
+    if (saleItems.length === 0) {
+      section.classList.add("hidden");
+      track.innerHTML = "";
+      hiveSaleSlideCount = 0;
+      hiveSaleLastAnnouncedIdx = -1;
+      return;
+    }
+
+    const sortedSaleItems = [...saleItems].sort((a, b) => {
+      const rankA = a.category === "rank" ? 1 : 0;
+      const rankB = b.category === "rank" ? 1 : 0;
+      if (rankA !== rankB) return rankB - rankA;
+      if (a.popular !== b.popular) return Number(b.popular) - Number(a.popular);
+      if ((b.soldCount || 0) !== (a.soldCount || 0)) return (b.soldCount || 0) - (a.soldCount || 0);
+      return (a.price || 0) - (b.price || 0);
+    });
+
+    const eventName =
+      activeHiveSaleMeta?.eventName ||
+      sortedSaleItems[0]?.pricing?.hiveEventName ||
+      "Hive Event Sale";
+    const maxEventPct = sortedSaleItems.reduce((mx, item) => {
+      const pct = Number(item.pricing?.hiveEventDiscountPercent) || 0;
+      return Math.max(mx, pct);
+    }, Number(activeHiveSaleMeta?.discountPercent) || 0);
+    const maxTotalSavedPct = sortedSaleItems.reduce((mx, item) => {
+      const pct = Number(item.pricing?.totalSavedPercent) || 0;
+      return Math.max(mx, pct);
+    }, 0);
+
+    const kickerEl = document.getElementById("hiveSaleShowcaseKicker");
+    const discountPillEl = document.getElementById("hiveSaleShowcaseDiscountPill");
+    const titleEl = document.getElementById("hiveSaleShowcaseTitle");
+    const subtitleEl = document.getElementById("hiveSaleShowcaseSubtitle");
+    const prevBtn = document.getElementById("hiveSalePrevBtn");
+    const nextBtn = document.getElementById("hiveSaleNextBtn");
+    const statusEl = document.getElementById("hiveSaleShowcaseStatus");
+
+    const idLang = isIdLang();
+    if (kickerEl) kickerEl.textContent = idLang ? "ETALASE DISKON EVENT THE HIVE" : "THE HIVE EVENT SALE";
+    if (titleEl) titleEl.textContent = eventName;
+    if (discountPillEl) {
+      if (maxEventPct > 0) {
+        discountPillEl.textContent = idLang
+          ? `Event -${maxEventPct}%${maxTotalSavedPct > maxEventPct ? ` · Total Hemat s/d ${maxTotalSavedPct}%` : ""}`
+          : `Event -${maxEventPct}%${maxTotalSavedPct > maxEventPct ? ` · Save up to ${maxTotalSavedPct}%` : ""}`;
+        discountPillEl.classList.remove("hidden");
+      } else {
+        discountPillEl.classList.add("hidden");
+      }
+    }
+    if (subtitleEl) {
+      subtitleEl.textContent = idLang
+        ? `${sortedSaleItems.length} item pilihan lagi turun harga • Klik untuk langsung checkout`
+        : `${sortedSaleItems.length} featured discounted items • Click to checkout instantly`;
+    }
+    if (prevBtn) prevBtn.setAttribute("aria-label", idLang ? "Geser promo ke kiri" : "Scroll promo items left");
+    if (nextBtn) nextBtn.setAttribute("aria-label", idLang ? "Geser promo ke kanan" : "Scroll promo items right");
+    track.setAttribute(
+      "aria-label",
+      idLang ? `Daftar item promo ${eventName}` : `${eventName} discounted items`
+    );
+
+    hiveSaleSlideCount = sortedSaleItems.length;
+    hiveSaleLastAnnouncedIdx = 0;
+    if (statusEl) statusEl.textContent = "";
+
+    track.innerHTML = sortedSaleItems
+      .map((item, idx) => {
+        const badge = getCategoryIconBadge(item.category, item.name);
+        const cardTitle = item.displayName || item.name;
+        const ip = item.pricing;
+        const hasVoucherDiscount = Boolean(
+          activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
+        );
+        const savePct = ip ? Number(ip.totalSavedPercent) || 0 : 0;
+        const eventPct = ip ? Number(ip.hiveEventDiscountPercent) || 0 : 0;
+        const officialFormatted = ip
+          ? formatServerMoney(ip.officialTotalDisplay, ip.currency)
+          : formatIdrExact(item.price);
+        const activePriceFormatted = ip
+          ? formatServerMoney(hasVoucherDiscount ? ip.finalPriceDisplay : ip.storePriceDisplay, ip.currency)
+          : formatIdrExact(item.price);
+        const isBanner =
+          isBannerImageUrl(item.imageUrl) || (item.imageUrl && item.imageUrl.startsWith("/api/catalog/"));
+        const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
+        const artworkHtml = item.imageUrl
+          ? isBanner
+            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/75 via-slate-950/30 to-transparent"></div>`
+            : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-16 h-16 sm:w-20 sm:h-20 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
+          : fallbackIconHtml;
+        const slideAria = idLang
+          ? `${idx + 1} dari ${sortedSaleItems.length}: ${cardTitle}`
+          : `${idx + 1} of ${sortedSaleItems.length}: ${cardTitle}`;
+
+        return `
+          <article
+            role="group"
+            aria-roledescription="slide"
+            aria-label="${escapeHtml(slideAria)}"
+            data-sale-item-id="${escapeHtml(item.id)}"
+            class="zwush-sale-slide zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 flex flex-col justify-between gap-2.5 shadow-sm min-w-0"
+          >
+            <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-2.5"} border border-[#15284D] flex items-center justify-center overflow-hidden">
+              <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
+              <span class="zwush-sale-card-badge absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-md font-mono text-[10px] font-black leading-none">-${eventPct}%</span>
+              ${artworkHtml}
+            </div>
+
+            <div class="min-w-0 space-y-1">
+              <h3 class="line-clamp-2 min-h-[2.3rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(cardTitle)}</h3>
+              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.coins)}${
+                item.soldCount > 0
+                  ? ` • <span class="text-slate-300 font-semibold">${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
+                  : ""
+              }</div>
+            </div>
+
+            <div class="pt-2 border-t border-[#15284D] space-y-2">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>
+                  <span class="font-mono text-[11px] text-slate-500 line-through truncate">${officialFormatted}</span>
+                  ${savePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>` : ""}
+                </div>
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 truncate">${activePriceFormatted}</div>
+                  ${
+                    hasVoucherDiscount
+                      ? `<span class="zwush-card-voucher-pill" title="${escapeHtml(activeCatalogVoucher.code)}">${escapeHtml(activeCatalogVoucher.code)}</span>`
+                      : ""
+                  }
+                </div>
+              </div>
+              <button
+                type="button"
+                data-action="openCheckoutModal"
+                data-arg="${escapeHtml(item.id)}"
+                class="zwush-card-trigger w-full py-2.5 px-3 rounded-xl bg-[#16A34A] group-hover:bg-emerald-500 text-white font-extrabold text-xs text-center shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              >
+                ${escapeHtml(tr("buyNowBtn"))}
+              </button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    section.classList.remove("hidden");
+    bindHiveSaleShowcaseEvents();
+    requestAnimationFrame(() => syncHiveSaleShowcaseNavState(false));
   }
 
   function renderCatalog() {
@@ -6765,6 +7046,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     initDelegatedActions({
       triggerPromoBannerAction: (arg) => triggerPromoBannerAction(Number(arg)),
       goToPromoSlide: (arg) => goToPromoSlide(Number(arg), true),
+      stepHiveSaleShowcase: (arg) => stepHiveSaleShowcase(Number(arg)),
       setStoreMode: (arg) => setStoreMode(arg),
       bootstrapStorefront: () => void bootstrapStorefront(),
       hydrateFromBackend: () => void hydrateFromBackend(),
