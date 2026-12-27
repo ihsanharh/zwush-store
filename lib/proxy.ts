@@ -158,32 +158,38 @@ export function getApiCachePolicy(
             edgeCacheable: true,
         };
     }
-    if (pathname === "/api/catalog" && searchParams?.get("type") === "minecoins") {
-        return {
-            clientHeader: "no-cache",
-            edgeHeader: "public, s-maxage=15, stale-while-revalidate=60",
-            edgeCacheable: true,
-        };
-    }
-    if (pathname === "/api/stats/public" || pathname === "/api/pricing/config") {
+    if (pathname === "/api/theme/config") {
         return {
             clientHeader: "no-cache",
             edgeHeader: "public, s-maxage=10, stale-while-revalidate=30",
             edgeCacheable: true,
         };
     }
+    if (pathname === "/api/catalog/minecoins") {
+        return {
+            clientHeader: "no-cache",
+            edgeHeader: "public, s-maxage=15, stale-while-revalidate=60",
+            edgeCacheable: true,
+        };
+    }
     if (
-        pathname === "/api/theme/config" ||
         pathname === "/api/catalog" ||
-        pathname === "/api/catalog/minecoins" ||
         pathname === "/api/banners" ||
         pathname === "/api/featured" ||
+        pathname === "/api/pricing/config" ||
         pathname === "/api/pricing/minecoins" ||
         pathname === "/api/pricing/rates"
     ) {
         return {
             clientHeader: "no-cache",
             edgeHeader: "public, s-maxage=60, stale-while-revalidate=300",
+            edgeCacheable: true,
+        };
+    }
+    if (pathname === "/api/stats/public") {
+        return {
+            clientHeader: "no-cache",
+            edgeHeader: "public, s-maxage=15, stale-while-revalidate=60",
             edgeCacheable: true,
         };
     }
