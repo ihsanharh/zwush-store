@@ -1362,102 +1362,166 @@ html[data-theme="light"][data-event="halloween"] {
 }
 
 /* ========================================================================= */
-/* CRISP NON-STRETCHED SEASONAL VOXEL FRAME DECORATIONS                      */
+/* LIVING ORGANIC SEASONAL VOXEL ATMOSPHERE (NON-REPETITIVE & SAFE Z-INDEX)  */
 /* ========================================================================= */
 .zwush-nav-pill {
   position: relative;
 }
 
-/* Crisp Pixel Repeating Snow Cap (Hero & Event Showcase outer top overhang) */
-.zwush-snow-cap-tile {
+/* Sculpted Corner Snowdrifts (low z-index inside isolated parent so dropdowns ALWAYS sit on top!) */
+.zwush-snow-corner {
+  z-index: 6;
+  filter: drop-shadow(0 2px 3px rgba(14, 165, 233, 0.22));
+}
+
+/* Clean Frosted-Ice Sheen on Christmas Cards & Navbar (no repetitive comb strip!) */
+html[data-event="christmas"] .zwush-nav-pill {
+  border-color: rgba(186, 230, 253, 0.30) !important;
+}
+html[data-event="christmas"] .zwush-sale-slide,
+html[data-event="christmas"] .zwush-card {
+  box-shadow: inset 0 2px 0 rgba(224, 242, 254, 0.28), 0 4px 0 var(--vx-lip);
+}
+html[data-theme="light"][data-event="christmas"] .zwush-sale-slide,
+html[data-theme="light"][data-event="christmas"] .zwush-card {
+  box-shadow: inset 0 2px 0 rgba(56, 189, 248, 0.30), 0 4px 0 var(--vx-lip);
+}
+html[data-event="summer"] .zwush-nav-pill {
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+html[data-event="halloween"] .zwush-nav-pill {
+  border-color: rgba(168, 85, 247, 0.34) !important;
+}
+
+/* Christmas Living Aurora Borealis Shimmer Veil */
+.zwush-aurora-veil {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: -6px;
+  inset: -20% -10% auto -10%;
+  height: 62%;
+  pointer-events: none;
+  background:
+    radial-gradient(50% 60% at 25% 25%, rgba(52, 211, 153, 0.22), transparent 72%),
+    radial-gradient(55% 65% at 75% 20%, rgba(56, 189, 248, 0.26), transparent 70%);
+  animation: zwushAuroraBreath 7.5s ease-in-out infinite alternate;
+}
+html[data-theme="light"] .zwush-aurora-veil {
+  opacity: 0.42;
+}
+@keyframes zwushAuroraBreath {
+  0% { opacity: 0.55; transform: translateX(-2%) scaleY(0.96); }
+  100% { opacity: 0.95; transform: translateX(2.5%) scaleY(1.06); }
+}
+
+/* Summer Living Dual-Layer Gliding Ocean Waves (wide asymmetric 220px crest, zero robotic seams) */
+.zwush-wave-layer {
+  position: absolute;
+  left: -220px;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  will-change: transform;
+}
+.zwush-wave-back {
   height: 22px;
-  pointer-events: none;
-  z-index: 30;
-  background-repeat: repeat-x;
-  background-size: 96px 22px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22' viewBox='0 0 96 22'%3E%3Cpath d='M0,6 h12 v4 h8 v-4 h16 v6 h10 v-6 h14 v3 h12 v5 h8 v-5 h16 v-9 H0 Z' fill='%23F8FAFC'/%3E%3Cpath d='M12,10 h8 v3 h-8 Z M36,12 h10 v4 h-10 Z M72,14 h8 v4 h-8 Z' fill='%23BAE6FD'/%3E%3Crect x='39' y='16' width='4' height='4' fill='%237DD3FC' opacity='0.85'/%3E%3Crect x='74' y='18' width='3' height='4' fill='%237DD3FC' opacity='0.8'/%3E%3C/svg%3E");
-  filter: drop-shadow(0 2px 3px rgba(14, 165, 233, 0.24));
+  z-index: 3;
+  background-size: 220px 22px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='22' viewBox='0 0 220 22'%3E%3Cpath d='M0,12 H28 V8 H62 V13 H98 V7 H138 V11 H176 V9 H204 V12 H220 V22 H0 Z' fill='%2306B6D4' opacity='0.28'/%3E%3C/svg%3E");
+  animation: zwushWaveGlide 14s linear infinite;
 }
-.zwush-snow-cap-tile.zwush-snow-cap-sale {
-  top: -5px;
-  height: 18px;
-  background-size: 80px 18px;
-}
-
-/* Mini Pixel Snow Dusting on Navbar, Event Showcase Square Cards, and Catalog Cards in Christmas */
-html[data-event="christmas"] .zwush-nav-pill::before {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  top: -3px;
-  height: 12px;
-  pointer-events: none;
-  z-index: 20;
-  background-repeat: repeat-x;
-  background-size: 64px 12px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='12' viewBox='0 0 64 12'%3E%3Cpath d='M0,4 h10 v3 h8 v-3 h16 v4 h10 v-4 h20 v-4 H0 Z' fill='%23F8FAFC'/%3E%3Crect x='10' y='7' width='8' height='2' fill='%23BAE6FD'/%3E%3Crect x='34' y='8' width='10' height='2' fill='%237DD3FC'/%3E%3C/svg%3E");
-}
-html[data-event="christmas"] .zwush-sale-slide::before {
-  content: "";
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: -4px;
-  height: 12px;
-  pointer-events: none;
-  z-index: 20;
-  background-repeat: repeat-x;
-  background-size: 64px 12px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='12' viewBox='0 0 64 12'%3E%3Cpath d='M0,4 h10 v3 h8 v-3 h16 v4 h10 v-4 h20 v-4 H0 Z' fill='%23F8FAFC'/%3E%3Crect x='10' y='7' width='8' height='2' fill='%23BAE6FD'/%3E%3Crect x='34' y='8' width='10' height='2' fill='%237DD3FC'/%3E%3C/svg%3E");
-}
-html[data-event="christmas"] .zwush-card::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 0;
-  height: 10px;
-  pointer-events: none;
-  z-index: 20;
-  background-repeat: repeat-x;
-  background-size: 64px 10px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='12' viewBox='0 0 64 12'%3E%3Cpath d='M0,4 h10 v3 h8 v-3 h16 v4 h10 v-4 h20 v-4 H0 Z' fill='%23F8FAFC'/%3E%3Crect x='10' y='7' width='8' height='2' fill='%23BAE6FD'/%3E%3Crect x='34' y='8' width='10' height='2' fill='%237DD3FC'/%3E%3C/svg%3E");
-}
-
-/* Crisp Non-Stretched Pixel Summer Ocean Wave Tile (Hero Bottom) */
-.zwush-summer-wave-tile {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 18px;
-  pointer-events: none;
+.zwush-wave-front {
+  height: 16px;
   z-index: 4;
-  background-repeat: repeat-x;
-  background-size: 64px 18px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='18' viewBox='0 0 64 18'%3E%3Cpath d='M0,10 h12 v-4 h16 v4 h12 v-4 h16 v4 h8 v8 H0 Z' fill='%2306B6D4' opacity='0.35'/%3E%3Cpath d='M0,14 h8 v-3 h16 v3 h16 v-3 h16 v3 h8 v4 H0 Z' fill='%2367E8F9' opacity='0.32'/%3E%3C/svg%3E");
+  background-size: 180px 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='16' viewBox='0 0 180 16'%3E%3Cpath d='M0,10 H22 V6 H54 V11 H86 V7 H124 V10 H156 V8 H180 V16 H0 Z' fill='%2367E8F9' opacity='0.34'/%3E%3C/svg%3E");
+  animation: zwushWaveGlideFront 9.5s linear infinite;
+}
+@keyframes zwushWaveGlide {
+  from { transform: translateX(0); }
+  to { transform: translateX(220px); }
+}
+@keyframes zwushWaveGlideFront {
+  from { transform: translateX(180px); }
+  to { transform: translateX(0); }
 }
 
-/* Crisp Non-Stretched Haunted Iron Fence Silhouette (Hero Bottom) */
-.zwush-halloween-fence-tile {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 30px;
-  pointer-events: none;
-  z-index: 4;
-  background-repeat: repeat-x;
-  background-size: 64px 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='30' viewBox='0 0 64 30'%3E%3Cpath d='M6,30 V8 L10,2 L14,8 V30 Z M26,30 V10 L30,4 L34,10 V30 Z M46,30 V8 L50,2 L54,8 V30 Z' fill='%23090512' opacity='0.38'/%3E%3Crect x='0' y='15' width='64' height='3' fill='%23090512' opacity='0.36'/%3E%3Crect x='0' y='24' width='64' height='3' fill='%23090512' opacity='0.36'/%3E%3C/svg%3E");
+/* Summer Gently Swaying Voxel Palm Fronds */
+.zwush-palm-left {
+  transform-origin: top left;
+  animation: zwushPalmSwayL 5.8s ease-in-out infinite;
 }
-html[data-theme="light"] .zwush-halloween-fence-tile {
-  opacity: 0.5;
+.zwush-palm-right {
+  transform-origin: top right;
+  animation: zwushPalmSwayR 6.4s ease-in-out infinite;
+}
+@keyframes zwushPalmSwayL {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2.4deg); }
+}
+@keyframes zwushPalmSwayR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-2.2deg); }
+}
+
+/* Warm Breathing Sun / Harvest Moon Halo */
+.zwush-sun-pulse {
+  animation: zwushSunPulse 4.6s ease-in-out infinite;
+}
+@keyframes zwushSunPulse {
+  0%, 100% { opacity: 0.34; }
+  50% { opacity: 0.54; }
+}
+
+/* Halloween Living Spooky Mist, Gliding Bats, Swinging Spider, and Flickering Pumpkin Candle */
+.zwush-spooky-mist {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: 0;
+  height: 72px;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 85% at 24% 100%, rgba(168, 85, 247, 0.28), transparent 75%),
+    radial-gradient(40% 80% at 78% 100%, rgba(249, 115, 22, 0.18), transparent 75%);
+  animation: zwushMistDrift 8s ease-in-out infinite alternate;
+}
+html[data-theme="light"] .zwush-spooky-mist {
+  opacity: 0.35;
+}
+@keyframes zwushMistDrift {
+  0% { transform: translateX(-2%); opacity: 0.65; }
+  100% { transform: translateX(2.5%); opacity: 1; }
+}
+.zwush-bat-glide {
+  animation: zwushBatGlide 5.2s ease-in-out infinite;
+}
+.zwush-bat-glide-b {
+  animation: zwushBatGlide 6.4s ease-in-out -2.1s infinite;
+}
+@keyframes zwushBatGlide {
+  0%, 100% { transform: translate(0px, 0px); }
+  50% { transform: translate(-7px, -4px); }
+}
+.zwush-spider-swing {
+  transform-origin: top center;
+  animation: zwushSpiderSwing 4.8s ease-in-out infinite;
+}
+@keyframes zwushSpiderSwing {
+  0%, 100% { transform: rotate(-4deg) translateY(0px); }
+  50% { transform: rotate(4deg) translateY(4px); }
+}
+.zwush-candle-flicker {
+  animation: zwushCandleFlicker 2.8s steps(2, end) infinite;
+}
+@keyframes zwushCandleFlicker {
+  0%, 100% { opacity: 1; }
+  25% { opacity: 0.72; }
+  50% { opacity: 0.96; }
+  72% { opacity: 0.58; }
+  85% { opacity: 0.92; }
+}
+html[data-theme="light"] .zwush-haunted-horizon {
+  opacity: 0.45;
 }
 
 /* Adaptive Cobweb Stroke Color (crisp on both Dark & Light surfaces) */
@@ -1475,15 +1539,38 @@ html[data-theme="light"] .zwush-cobweb-art {
 }
 .zwush-twinkle-a { animation: zwushBulbTwinkle 2.4s ease-in-out infinite; }
 .zwush-twinkle-b { animation: zwushBulbTwinkle 2.4s ease-in-out 1.2s infinite; }
+
+/* 1GB RAM / Low-Perf & Reduced Motion Safety Net (keeps page 60fps smooth!) */
 html[data-perf="low"] .zwush-twinkle-a,
 html[data-perf="low"] .zwush-twinkle-b,
-html[data-perf="low"] .zwush-snow-cap-tile {
+html[data-perf="low"] .zwush-aurora-veil,
+html[data-perf="low"] .zwush-wave-layer,
+html[data-perf="low"] .zwush-palm-left,
+html[data-perf="low"] .zwush-palm-right,
+html[data-perf="low"] .zwush-sun-pulse,
+html[data-perf="low"] .zwush-spooky-mist,
+html[data-perf="low"] .zwush-bat-glide,
+html[data-perf="low"] .zwush-bat-glide-b,
+html[data-perf="low"] .zwush-spider-swing,
+html[data-perf="low"] .zwush-candle-flicker,
+html[data-perf="low"] .zwush-snow-corner {
   animation: none !important;
   filter: none !important;
+  will-change: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .zwush-twinkle-a,
-  .zwush-twinkle-b {
+  .zwush-twinkle-b,
+  .zwush-aurora-veil,
+  .zwush-wave-layer,
+  .zwush-palm-left,
+  .zwush-palm-right,
+  .zwush-sun-pulse,
+  .zwush-spooky-mist,
+  .zwush-bat-glide,
+  .zwush-bat-glide-b,
+  .zwush-spider-swing,
+  .zwush-candle-flicker {
     animation: none !important;
   }
 }
@@ -1768,6 +1855,8 @@ html[data-theme="light"] .zwush-popover {
 /* Adaptive Voxel Diorama Hero (Follows Dark/Light AND Seasonal Event) */
 .zwush-hero-shell {
   position: relative;
+  isolation: isolate;
+  z-index: 1;
   border-radius: 18px;
   overflow: visible;
   border: 1.5px solid var(--ev-hero-border, var(--zw-border-strong));
@@ -1996,6 +2085,8 @@ html[data-theme="light"] #hiveSaleShowcaseCard.zwush-banner-spotlight {
   --hl-glow: rgba(254, 205, 53, 0.17);
   --hl-wrap-bg: linear-gradient(155deg, rgba(254, 205, 53, 0.09) 0%, #161920 55%, #13161C 100%);
   position: relative;
+  isolation: isolate;
+  z-index: 1;
   overflow: visible;
   background: var(--hl-wrap-bg);
   border: 1.5px solid var(--hl-border);
