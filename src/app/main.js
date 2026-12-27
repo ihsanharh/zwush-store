@@ -2905,7 +2905,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 ${
                   hasHiveEventSale
                     ? `<div class="flex items-center min-w-0">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight max-w-full" title="${escapeHtml(ip.hiveEventName || "Hive Event Sale")}"><span class="truncate min-w-0">⚡ ${escapeHtml(ip.hiveEventName || "Hive Event")}</span><span class="font-mono font-black shrink-0">-${ip.hiveEventDiscountPercent}%</span></span>
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight" title="${escapeHtml(ip.hiveEventName || tr("hiveSaleDoubleBadge"))}">⚡ ${escapeHtml(tr("hiveSaleDoubleBadge"))}</span>
                       </div>`
                     : ""
                 }

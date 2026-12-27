@@ -188,7 +188,7 @@ function w(A){return String(A||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").re
                         ${B>0?`<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${B}%</span>`:""}
                       </div>`:""}
                 ${H?`<div class="flex items-center min-w-0">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight max-w-full" title="${w(q.hiveEventName||"Hive Event Sale")}"><span class="truncate min-w-0">⚡ ${w(q.hiveEventName||"Hive Event")}</span><span class="font-mono font-black shrink-0">-${q.hiveEventDiscountPercent}%</span></span>
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight" title="${w(q.hiveEventName||U("hiveSaleDoubleBadge"))}">⚡ ${w(U("hiveSaleDoubleBadge"))}</span>
                       </div>`:""}
                 <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <div class="font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight">${T}</div>
