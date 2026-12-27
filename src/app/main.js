@@ -2596,9 +2596,17 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       titleEl.textContent = maxEventPct > 0 ? `${eventName} -${maxEventPct}%` : eventName;
     }
     if (subtitleEl) {
-      subtitleEl.textContent = idLang
-        ? `${sortedSaleItems.length} item lagi diskon event`
-        : `${sortedSaleItems.length} items on event sale`;
+      if (idLang) {
+        subtitleEl.textContent =
+          maxEventPct > 0
+            ? `The Hive lagi diskon ${maxEventPct}% buat ${sortedSaleItems.length} item ini, dan Zwush Store kasih diskon lagi!`
+            : `The Hive lagi promo buat ${sortedSaleItems.length} item ini, dan Zwush Store kasih diskon lagi!`;
+      } else {
+        subtitleEl.textContent =
+          maxEventPct > 0
+            ? `The Hive is offering ${maxEventPct}% off these ${sortedSaleItems.length} items, and Zwush Store adds even more savings!`
+            : `The Hive has an event promo on these ${sortedSaleItems.length} items, and Zwush Store adds even more savings!`;
+      }
     }
     if (prevBtn) prevBtn.setAttribute("aria-label", idLang ? "Geser promo ke kiri" : "Scroll promo items left");
     if (nextBtn) nextBtn.setAttribute("aria-label", idLang ? "Geser promo ke kanan" : "Scroll promo items right");
