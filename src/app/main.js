@@ -641,6 +641,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const track = document.getElementById("promoCarouselTrack");
     if (track) {
       track.style.transform = `translate3d(-${activePromoIndex * 100}%, 0, 0)`;
+      track.querySelectorAll(".zwush-promo-slide").forEach((slide, idx) => {
+        const isActive = idx === activePromoIndex;
+        slide.classList.toggle("is-active", isActive);
+        slide.setAttribute("aria-hidden", isActive ? "false" : "true");
+      });
     }
     document.querySelectorAll("[data-promo-dot]").forEach((dot) => {
       const idx = Number(dot.getAttribute("data-promo-dot"));
@@ -664,11 +669,38 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     goToPromoSlide(activePromoIndex + delta, true);
   }
 
+  function scrollToHiveSaleShowcase() {
+    const showcaseSec = document.getElementById("hiveSaleShowcaseSection");
+    const showcaseCard = document.getElementById("hiveSaleShowcaseCard");
+    const targetEl = showcaseSec && !showcaseSec.classList.contains("hidden")
+      ? showcaseSec
+      : document.getElementById("katalog");
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    if (showcaseCard && showcaseSec && !showcaseSec.classList.contains("hidden")) {
+      showcaseCard.classList.remove("zwush-banner-spotlight");
+      void showcaseCard.offsetWidth;
+      showcaseCard.classList.add("zwush-banner-spotlight");
+      setTimeout(() => showcaseCard.classList.remove("zwush-banner-spotlight"), 4200);
+    }
+  }
+
   function triggerPromoBannerAction(idx) {
     const banner = promoBanners[idx];
     if (!banner) return;
     const actionType = String(banner.actionType || "NONE").toUpperCase();
     const actionValue = String(banner.actionValue || "").trim();
+
+    if (actionType === "EVENT_SALE") {
+      if (activeStoreMode !== "hive") {
+        setStoreMode("hive");
+        setTimeout(() => scrollToHiveSaleShowcase(), 350);
+      } else {
+        scrollToHiveSaleShowcase();
+      }
+      return;
+    }
 
     if (actionType === "ITEM") {
       const targetName = banner.item?.name || actionValue;
@@ -799,7 +831,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
         const hasAction = b.actionType && b.actionType !== "NONE";
         const defaultCta =
-          b.actionType === "CATEGORY"
+          b.actionType === "EVENT_SALE"
+            ? isIdLang()
+              ? "Lihat Item Promo ↓"
+              : "View Sale Items ↓"
+            : b.actionType === "CATEGORY"
             ? tr("promoCtaCategory")
             : b.actionType === "VOUCHER"
             ? tr("promoCtaVoucher")
@@ -807,10 +843,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             ? tr("promoCtaUrl")
             : tr("promoCtaItem");
         const ctaText = b.ctaLabel || defaultCta;
+        const isActiveSlide = idx === activePromoIndex;
 
         return `
-          <div class="w-full shrink-0 grid grid-cols-1 md:grid-cols-12 items-stretch">
-            <div class="md:col-span-7 relative aspect-video md:aspect-auto md:min-h-[240px] bg-[#050D1E] overflow-hidden">
+          <div class="zwush-promo-slide grid grid-cols-1 md:grid-cols-12 items-stretch${isActiveSlide ? " is-active" : ""}" aria-hidden="${isActiveSlide ? "false" : "true"}">
+            <div class="md:col-span-7 min-w-0 relative aspect-video md:aspect-auto md:min-h-[240px] bg-[#050D1E] overflow-hidden">
               <img
                 src="${escapeHtml(b.imageUrl)}"
                 alt="${escapeHtml(b.title)}"
@@ -818,11 +855,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 decoding="async"
                 width="640"
                 height="360"
-                class="w-full h-full object-cover"
+                class="block w-full h-full object-cover"
               />
             </div>
-            <div class="md:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-3 bg-[#0C1A35]">
-              <div class="space-y-2">
+            <div class="md:col-span-5 min-w-0 p-4 sm:p-6 flex flex-col justify-between gap-3 bg-[#0C1A35]">
+              <div class="space-y-2 min-w-0">
                 ${
                   b.badge
                     ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#2D8CFF]/15 border border-[#2D8CFF]/35 font-mono text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">${escapeHtml(b.badge)}</span>`
@@ -2547,13 +2584,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       const pct = Number(item.pricing?.hiveEventDiscountPercent) || 0;
       return Math.max(mx, pct);
     }, Number(activeHiveSaleMeta?.discountPercent) || 0);
-    const maxTotalSavedPct = sortedSaleItems.reduce((mx, item) => {
-      const pct = Number(item.pricing?.totalSavedPercent) || 0;
-      return Math.max(mx, pct);
-    }, 0);
 
-    const kickerEl = document.getElementById("hiveSaleShowcaseKicker");
-    const discountPillEl = document.getElementById("hiveSaleShowcaseDiscountPill");
     const titleEl = document.getElementById("hiveSaleShowcaseTitle");
     const subtitleEl = document.getElementById("hiveSaleShowcaseSubtitle");
     const prevBtn = document.getElementById("hiveSalePrevBtn");
@@ -2561,22 +2592,13 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const statusEl = document.getElementById("hiveSaleShowcaseStatus");
 
     const idLang = isIdLang();
-    if (kickerEl) kickerEl.textContent = idLang ? "ETALASE DISKON EVENT THE HIVE" : "THE HIVE EVENT SALE";
-    if (titleEl) titleEl.textContent = eventName;
-    if (discountPillEl) {
-      if (maxEventPct > 0) {
-        discountPillEl.textContent = idLang
-          ? `Event -${maxEventPct}%${maxTotalSavedPct > maxEventPct ? ` · Total Hemat s/d ${maxTotalSavedPct}%` : ""}`
-          : `Event -${maxEventPct}%${maxTotalSavedPct > maxEventPct ? ` · Save up to ${maxTotalSavedPct}%` : ""}`;
-        discountPillEl.classList.remove("hidden");
-      } else {
-        discountPillEl.classList.add("hidden");
-      }
+    if (titleEl) {
+      titleEl.textContent = maxEventPct > 0 ? `${eventName} -${maxEventPct}%` : eventName;
     }
     if (subtitleEl) {
       subtitleEl.textContent = idLang
-        ? `${sortedSaleItems.length} item pilihan lagi turun harga • Klik untuk langsung checkout`
-        : `${sortedSaleItems.length} featured discounted items • Click to checkout instantly`;
+        ? `${sortedSaleItems.length} item lagi diskon event`
+        : `${sortedSaleItems.length} items on event sale`;
     }
     if (prevBtn) prevBtn.setAttribute("aria-label", idLang ? "Geser promo ke kiri" : "Scroll promo items left");
     if (nextBtn) nextBtn.setAttribute("aria-label", idLang ? "Geser promo ke kanan" : "Scroll promo items right");
@@ -2589,6 +2611,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     hiveSaleLastAnnouncedIdx = 0;
     if (statusEl) statusEl.textContent = "";
 
+    const buyLabel = idLang ? "Beli" : "Buy";
+
     track.innerHTML = sortedSaleItems
       .map((item, idx) => {
         const badge = getCategoryIconBadge(item.category, item.name);
@@ -2597,7 +2621,6 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         const hasVoucherDiscount = Boolean(
           activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
         );
-        const savePct = ip ? Number(ip.totalSavedPercent) || 0 : 0;
         const eventPct = ip ? Number(ip.hiveEventDiscountPercent) || 0 : 0;
         const officialFormatted = ip
           ? formatServerMoney(ip.officialTotalDisplay, ip.currency)
@@ -2607,11 +2630,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
           : formatIdrExact(item.price);
         const isBanner =
           isBannerImageUrl(item.imageUrl) || (item.imageUrl && item.imageUrl.startsWith("/api/catalog/"));
-        const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
+        const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-11 h-11 rounded-lg bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-[11px] font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
         const artworkHtml = item.imageUrl
           ? isBanner
-            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/75 via-slate-950/30 to-transparent"></div>`
-            : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-16 h-16 sm:w-20 sm:h-20 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
+            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="240" height="135" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-slate-950/75 via-slate-950/25 to-transparent"></div>`
+            : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="64" height="64" class="zwush-item-img w-12 h-12 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
           : fallbackIconHtml;
         const slideAria = idLang
           ? `${idx + 1} dari ${sortedSaleItems.length}: ${cardTitle}`
@@ -2623,32 +2646,21 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             aria-roledescription="slide"
             aria-label="${escapeHtml(slideAria)}"
             data-sale-item-id="${escapeHtml(item.id)}"
-            class="zwush-sale-slide zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 flex flex-col justify-between gap-2.5 shadow-sm min-w-0"
+            class="zwush-sale-slide group relative"
           >
-            <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-2.5"} border border-[#15284D] flex items-center justify-center overflow-hidden">
-              <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
-              <span class="zwush-sale-card-badge absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-md font-mono text-[10px] font-black leading-none">-${eventPct}%</span>
-              ${artworkHtml}
-            </div>
+            <div class="min-w-0">
+              <div class="relative h-[74px] rounded-lg zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-2"} border border-[#15284D] flex items-center justify-center overflow-hidden">
+                <span class="zwush-stage-pill absolute top-1.5 left-1.5 z-10 px-1 py-0.5 rounded border font-mono text-[8px] font-extrabold leading-none ${badge.cls}">${escapeHtml(badge.label)}</span>
+                <span class="zwush-sale-card-badge absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded font-mono text-[9px] font-black leading-none">-${eventPct}%</span>
+                ${artworkHtml}
+              </div>
 
-            <div class="min-w-0 space-y-1">
-              <h3 class="line-clamp-2 min-h-[2.3rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(cardTitle)}</h3>
-              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.coins)}${
-                item.soldCount > 0
-                  ? ` • <span class="text-slate-300 font-semibold">${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
-                  : ""
-              }</div>
-            </div>
+              <h3 class="font-extrabold text-xs text-white leading-tight mt-2 truncate" title="${escapeHtml(cardTitle)}">${escapeHtml(cardTitle)}</h3>
 
-            <div class="pt-2 border-t border-[#15284D] space-y-2">
-              <div class="min-w-0 space-y-0.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>
-                  <span class="font-mono text-[11px] text-slate-500 line-through truncate">${officialFormatted}</span>
-                  ${savePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>` : ""}
-                </div>
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <div class="font-mono text-sm sm:text-base font-black text-emerald-400 truncate">${activePriceFormatted}</div>
+              <div class="mt-1 space-y-0.5 min-w-0">
+                <div class="font-mono text-[10px] text-slate-400 line-through leading-none truncate">${officialFormatted}</div>
+                <div class="flex items-center gap-1 min-w-0">
+                  <div class="font-mono text-[13px] font-black text-emerald-400 leading-tight truncate">${activePriceFormatted}</div>
                   ${
                     hasVoucherDiscount
                       ? `<span class="zwush-card-voucher-pill" title="${escapeHtml(activeCatalogVoucher.code)}">${escapeHtml(activeCatalogVoucher.code)}</span>`
@@ -2656,15 +2668,16 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                   }
                 </div>
               </div>
-              <button
-                type="button"
-                data-action="openCheckoutModal"
-                data-arg="${escapeHtml(item.id)}"
-                class="zwush-card-trigger w-full py-2.5 px-3 rounded-xl bg-[#16A34A] group-hover:bg-emerald-500 text-white font-extrabold text-xs text-center shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-              >
-                ${escapeHtml(tr("buyNowBtn"))}
-              </button>
             </div>
+
+            <button
+              type="button"
+              data-action="openCheckoutModal"
+              data-arg="${escapeHtml(item.id)}"
+              class="zwush-sale-buy-btn"
+            >
+              ${escapeHtml(buyLabel)}
+            </button>
           </article>
         `;
       })
