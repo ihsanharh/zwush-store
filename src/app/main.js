@@ -50,9 +50,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       heroBadge: "Official Minecraft Bedrock Minecoins • Kode Redeem 24/7",
       heroTitleHtml: 'Top Up Minecoins Bedrock <span class="text-[#2D8CFF]">Lebih Hemat &amp; Instan</span>',
       heroSubtitle:
-        "Nggak perlu kartu kredit atau bayar pajak store lebih mahal. Cukup pilih paket Minecoins, selesaikan pembayaran, dan kode redeem resmi Minecraft Bedrock langsung dikirim — tanpa Gamertag & tanpa password Microsoft.",
+        "Nggak perlu kartu kredit atau bayar pajak store lebih mahal. Cukup pilih paket Minecoins, selesaikan pembayaran, dan kode redeem resmi Minecraft Bedrock langsung dikirim tanpa Gamertag & tanpa password Microsoft.",
       heroPrimaryBtn: "Pilih Paket Minecoins →",
-      stepsNoPassword: "Tanpa Gamertag & tanpa password akun Microsoft — langsung dapat kode redeem resmi.",
+      stepsNoPassword: "Tanpa Gamertag & tanpa password akun Microsoft, langsung dapat kode redeem resmi.",
       step1Title: "Pilih Paket Minecoins",
       step1Desc: "Pilih nominal paket Minecoins Bedrock yang tersedia dari katalog server Zwush Store.",
       step2Title: "Konfirmasi Pesanan",
@@ -85,9 +85,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       heroBadge: "Official Minecraft Bedrock Minecoins • 24/7 Redeem Codes",
       heroTitleHtml: 'Top Up Bedrock Minecoins <span class="text-[#2D8CFF]">Cheaper &amp; Instant</span>',
       heroSubtitle:
-        "No credit card or extra store markup needed. Pick a Minecoins pack, complete payment, and receive your official Minecraft Bedrock redeem code — no Gamertag or Microsoft password required.",
+        "No credit card or extra store markup needed. Pick a Minecoins pack, complete payment, and receive your official Minecraft Bedrock redeem code with no Gamertag or Microsoft password required.",
       heroPrimaryBtn: "Browse Minecoins Packs →",
-      stepsNoPassword: "No Gamertag & no Microsoft password needed — receive official redeem codes directly.",
+      stepsNoPassword: "No Gamertag & no Microsoft password needed. Receive official redeem codes directly.",
       step1Title: "Choose Minecoins Pack",
       step1Desc: "Pick an available Bedrock Minecoins pack from the live Zwush Store server catalog.",
       step2Title: "Confirm Your Pack",
@@ -119,9 +119,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       heroBadge: "官方 Minecraft 基岩版 Minecoins • 24/7 发码",
       heroTitleHtml: '充值基岩版 Minecoins <span class="text-[#2D8CFF]">更省钱 · 即时发码</span>',
       heroSubtitle:
-        "无需信用卡或额外商店税费。选择 Minecoins 套餐并完成付款，即可获得官方兑换码 — 无需 Gamertag，无需微软密码。",
+        "无需信用卡或额外商店税费。选择 Minecoins 套餐并完成付款，即可获得官方兑换码，无需 Gamertag，也无需微软密码。",
       heroPrimaryBtn: "选择 Minecoins 套餐 →",
-      stepsNoPassword: "无需 Gamertag 或微软密码 — 付款后直接获取官方兑换码。",
+      stepsNoPassword: "无需 Gamertag 或微软密码，付款后直接获取官方兑换码。",
       step1Title: "选择 Minecoins 套餐",
       step1Desc: "从服务器实时目录中选择所需的 Minecoins 套餐。",
       step2Title: "确认订单",
@@ -150,9 +150,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       heroBadge: "公式 Minecraft 統合版 Minecoins • 24時間コード発行",
       heroTitleHtml: 'Minecoins チャージを <span class="text-[#2D8CFF]">もっとお得に・即時発行</span>',
       heroSubtitle:
-        "クレジットカード不要。パックを選んで支払うだけで公式引き換えコードをお届けします — ゲーマータグも Microsoft パスワードも不要です。",
+        "クレジットカード不要。パックを選んで支払うだけで公式引き換えコードをお届けします。ゲーマータグも Microsoft パスワードも不要です。",
       heroPrimaryBtn: "Minecoins パックを見る →",
-      stepsNoPassword: "ゲーマータグ・Microsoft パスワード不要 — 公式引き換えコードを直接発行。",
+      stepsNoPassword: "ゲーマータグ・Microsoft パスワード不要で、公式引き換えコードを直接発行。",
       step1Title: "Minecoins パックを選択",
       step1Desc: "サーバーから取得した最新の Minecoins パックを選択します。",
       step2Title: "注文内容を確認",
@@ -182,9 +182,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       heroBadge: "공식 Minecraft 베드락 Minecoins • 24/7 리딤 코드",
       heroTitleHtml: '베드락 Minecoins 충전 <span class="text-[#2D8CFF]">더 저렴하고 즉시 발급</span>',
       heroSubtitle:
-        "신용카드나 추가 수수료 없이 패키지를 선택하고 결제하면 공식 리딤 코드를 받아볼 수 있습니다 — 게이머태그와 Microsoft 비밀번호가 필요 없습니다.",
+        "신용카드나 추가 수수료 없이 패키지를 선택하고 결제하면 공식 리딤 코드를 받아볼 수 있습니다. 게이머태그와 Microsoft 비밀번호가 필요 없습니다.",
       heroPrimaryBtn: "Minecoins 패키지 보기 →",
-      stepsNoPassword: "게이머태그 및 Microsoft 비밀번호 불필요 — 공식 리딤 코드 발급.",
+      stepsNoPassword: "게이머태그 및 Microsoft 비밀번호 불필요, 공식 리딤 코드 즉시 발급.",
       step1Title: "Minecoins 패키지 선택",
       step1Desc: "서버 실시간 카탈로그에서 원하는 Minecoins 패키지를 선택하세요.",
       step2Title: "주문 확인",
@@ -832,9 +832,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         const hasAction = b.actionType && b.actionType !== "NONE";
         const defaultCta =
           b.actionType === "EVENT_SALE"
-            ? isIdLang()
-              ? "Lihat Item Promo ↓"
-              : "View Sale Items ↓"
+            ? tr("promoCtaEventSale")
             : b.actionType === "CATEGORY"
             ? tr("promoCtaCategory")
             : b.actionType === "VOUCHER"
@@ -2496,9 +2494,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         }
         if (nearestIdx !== hiveSaleLastAnnouncedIdx) {
           hiveSaleLastAnnouncedIdx = nearestIdx;
-          statusEl.textContent = isIdLang()
-            ? `Item promo ${nearestIdx + 1} dari ${hiveSaleSlideCount}`
-            : `Promo item ${nearestIdx + 1} of ${hiveSaleSlideCount}`;
+          statusEl.textContent = tr("hiveSaleStatusAnnounce", {
+            idx: nearestIdx + 1,
+            total: hiveSaleSlideCount,
+          });
         }
       }
     }
@@ -2591,35 +2590,24 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const nextBtn = document.getElementById("hiveSaleNextBtn");
     const statusEl = document.getElementById("hiveSaleShowcaseStatus");
 
-    const idLang = isIdLang();
     if (titleEl) {
       titleEl.textContent = maxEventPct > 0 ? `${eventName} -${maxEventPct}%` : eventName;
     }
     if (subtitleEl) {
-      if (idLang) {
-        subtitleEl.textContent =
-          maxEventPct > 0
-            ? `The Hive lagi diskon ${maxEventPct}% buat ${sortedSaleItems.length} item ini, dan Zwush Store kasih diskon lagi!`
-            : `The Hive lagi promo buat ${sortedSaleItems.length} item ini, dan Zwush Store kasih diskon lagi!`;
-      } else {
-        subtitleEl.textContent =
-          maxEventPct > 0
-            ? `The Hive is offering ${maxEventPct}% off these ${sortedSaleItems.length} items, and Zwush Store adds even more savings!`
-            : `The Hive has an event promo on these ${sortedSaleItems.length} items, and Zwush Store adds even more savings!`;
-      }
+      subtitleEl.textContent =
+        maxEventPct > 0
+          ? tr("hiveSaleSubtitlePct", { pct: maxEventPct })
+          : tr("hiveSaleSubtitleGeneric");
     }
-    if (prevBtn) prevBtn.setAttribute("aria-label", idLang ? "Geser promo ke kiri" : "Scroll promo items left");
-    if (nextBtn) nextBtn.setAttribute("aria-label", idLang ? "Geser promo ke kanan" : "Scroll promo items right");
-    track.setAttribute(
-      "aria-label",
-      idLang ? `Daftar item promo ${eventName}` : `${eventName} discounted items`
-    );
+    if (prevBtn) prevBtn.setAttribute("aria-label", tr("hiveSalePrevAria"));
+    if (nextBtn) nextBtn.setAttribute("aria-label", tr("hiveSaleNextAria"));
+    track.setAttribute("aria-label", tr("hiveSaleTrackAria", { event: eventName }));
 
     hiveSaleSlideCount = sortedSaleItems.length;
     hiveSaleLastAnnouncedIdx = 0;
     if (statusEl) statusEl.textContent = "";
 
-    const buyLabel = idLang ? "Beli" : "Buy";
+    const buyLabel = tr("hiveSaleBuyBtn");
 
     track.innerHTML = sortedSaleItems
       .map((item, idx) => {
@@ -2644,9 +2632,11 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="240" height="135" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-slate-950/75 via-slate-950/25 to-transparent"></div>`
             : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="64" height="64" class="zwush-item-img w-12 h-12 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
           : fallbackIconHtml;
-        const slideAria = idLang
-          ? `${idx + 1} dari ${sortedSaleItems.length}: ${cardTitle}`
-          : `${idx + 1} of ${sortedSaleItems.length}: ${cardTitle}`;
+        const slideAria = tr("hiveSaleSlideAria", {
+          idx: idx + 1,
+          total: sortedSaleItems.length,
+          item: cardTitle,
+        });
 
         return `
           <article
