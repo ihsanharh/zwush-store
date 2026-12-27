@@ -318,20 +318,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
   }
 
-  async function loadServerThemeConfig(prefetchedThemePromise) {
-    try {
-      const res = await (prefetchedThemePromise || fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }));
-      if (res && res.ok) {
-        const data = await res.json();
-        const cfg = data?.theme || data?.config || data;
-        if (cfg) {
-          seasonalThemeEngine.applyServerThemeConfig(cfg);
-          return;
-        }
-      }
-    } catch {}
-    if (storefrontConfig?.theme) {
-      seasonalThemeEngine.applyServerThemeConfig(storefrontConfig.theme);
+  function loadServerThemeConfig(themeOverride) {
+    const cfg = themeOverride || storefrontConfig?.theme;
+    if (cfg && typeof cfg === "object") {
+      seasonalThemeEngine.applyServerThemeConfig(cfg);
     } else {
       seasonalThemeEngine.applyServerThemeConfig({ event: "default", fxEnabled: true });
     }
@@ -884,7 +874,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const [catRes, statsRes] = await Promise.allSettled([
       fetch(
         activeStoreMode === "minecoins"
-          ? `/api/catalog/minecoins?${catalogParams.toString()}`
+          ? `/api/catalog?type=minecoins&${catalogParams.toString()}`
           : `/api/catalog?${catalogParams.toString()}`,
         { signal: AbortSignal.timeout(8000) }
       ),
@@ -1014,6 +1004,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
           if (data.stats.maintenance && typeof data.stats.maintenance === "object") {
             liveMaintenance = data.stats.maintenance;
             renderMaintenanceBanner();
+          }
+          if (data.stats.theme && typeof data.stats.theme === "object") {
+            seasonalThemeEngine.applyServerThemeConfig(data.stats.theme);
           }
           if (Array.isArray(data.stats.recentOrders)) {
             liveFeedItems = data.stats.recentOrders.map((o) => ({
@@ -2545,7 +2538,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             : hasVoucherDiscount && ip && Number(ip.storePriceDisplay) > Number(ip.finalPriceDisplay)
             ? storeFormatted
             : "";
-        const isBanner = isBannerImageUrl(item.imageUrl) || (item.imageUrl && item.imageUrl.startsWith("/api/catalog/"));
+        const isBanner =
+          isBannerImageUrl(item.imageUrl) ||
+          Boolean(item.imageUrl && (item.imageUrl.startsWith("/api/catalog/") || item.imageUrl.startsWith("/api/banners/")));
         const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
         const artworkHtml = item.imageUrl
           ? isBanner
@@ -6693,14 +6688,13 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       ? Promise.resolve(null)
       : fetch("/api/geo", { signal: AbortSignal.timeout(3000) }).catch(() => null);
     const statsPromise = fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) }).catch(() => null);
-    const themeConfigPromise = fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }).catch(() => null);
     if (savedLang && savedLang !== "id" && window.ZWUSH_I18N && typeof window.ZWUSH_I18N.ensureLanguage === "function") {
       void window.ZWUSH_I18N.ensureLanguage(savedLang);
     }
 
     const ok = await loadStorefrontConfigFromCore(configPromise);
     if (!ok) return;
-    void loadServerThemeConfig(themeConfigPromise);
+    loadServerThemeConfig();
 
     await detectBuyerCountryOnLoad(geoPromise);
     const initialDl = parseStorefrontDeepLink(window.location.search);
