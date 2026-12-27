@@ -1167,7 +1167,10 @@ html[data-theme="dark"] {
   --ev-ground-bot: #573820;
   --ev-glow-1: rgba(254, 205, 53, 0.08);
   --ev-glow-2: rgba(52, 211, 153, 0.07);
-  --ev-hairline: transparent;
+  --ev-hero-bg: linear-gradient(168deg, var(--ev-sky-1) 0%, var(--ev-sky-2) 56%, var(--ev-sky-3) 100%);
+  --ev-hero-border: var(--zw-border-strong);
+  --ev-hero-glow: rgba(0, 0, 0, 0.22);
+  --zw-garland-wire: #1E293B;
 }
 
 /* Default Event (Light Mode — Hero adapts cleanly!) */
@@ -1202,14 +1205,24 @@ html[data-theme="light"] {
   --ev-accent-ink: #FFFFFF;
   --ev-glow-1: rgba(245, 158, 11, 0.08);
   --ev-glow-2: rgba(16, 185, 129, 0.06);
-  --ev-hairline: transparent;
+  --ev-hero-bg: linear-gradient(168deg, var(--ev-sky-1) 0%, var(--ev-sky-2) 56%, var(--ev-sky-3) 100%);
+  --ev-hero-border: var(--zw-border-strong);
+  --ev-hero-glow: rgba(15, 23, 42, 0.08);
+  --zw-garland-wire: #475569;
 }
 
-/* Special Theme 1: NATAL (Christmas) */
+/* Special Theme 1: NATAL (Christmas — Aurora + Cozy Frost) */
 html[data-event="christmas"] {
-  --ev-sky-1: #09182B;
-  --ev-sky-2: #123052;
-  --ev-sky-3: #1E4A70;
+  --zw-bg-page: #0D121B;
+  --ev-sky-1: #091527;
+  --ev-sky-2: #10243E;
+  --ev-sky-3: #173459;
+  --ev-hero-bg:
+    radial-gradient(620px 220px at 78% 12%, rgba(56, 189, 248, 0.28), transparent 68%),
+    radial-gradient(500px 200px at 22% 8%, rgba(52, 211, 153, 0.16), transparent 65%),
+    linear-gradient(168deg, #091527 0%, #10243E 52%, #173459 100%);
+  --ev-hero-border: rgba(186, 230, 253, 0.50);
+  --ev-hero-glow: rgba(56, 189, 248, 0.22);
   --ev-hero-accent: #BAE6FD;
   --ev-hero-eyebrow: #7DD3FC;
   --ev-accent: #38BDF8;
@@ -1218,16 +1231,21 @@ html[data-event="christmas"] {
   --ev-cta-hi: #F87171;
   --ev-cta-lip: #991B1B;
   --ev-ground-top: #F8FAFC;
-  --ev-ground-mid: #BAE6FD;
-  --ev-ground-bot: #475569;
+  --ev-ground-mid: #93C5FD;
+  --ev-ground-bot: #2563EB;
   --ev-glow-1: rgba(56, 189, 248, 0.22);
-  --ev-glow-2: rgba(220, 38, 38, 0.14);
-  --ev-hairline: linear-gradient(90deg, #DC2626 0%, #FECD35 33%, #16A34A 66%, #38BDF8 100%);
+  --ev-glow-2: rgba(52, 211, 153, 0.12);
 }
 html[data-theme="light"][data-event="christmas"] {
-  --ev-sky-1: #EFF8FF;
-  --ev-sky-2: #DCF1FE;
-  --ev-sky-3: #CFE5FC;
+  --zw-bg-page: #F0F6FC;
+  --ev-sky-1: #EFF6FF;
+  --ev-sky-2: #DBEAFE;
+  --ev-sky-3: #E0F2FE;
+  --ev-hero-bg:
+    radial-gradient(500px 220px at 80% 10%, rgba(56, 189, 248, 0.24), transparent 65%),
+    linear-gradient(168deg, #EFF6FF 0%, #DBEAFE 55%, #E0F2FE 100%);
+  --ev-hero-border: #60A5FA;
+  --ev-hero-glow: rgba(56, 189, 248, 0.18);
   --ev-hero-text: #0C2340;
   --ev-hero-sub: #334155;
   --ev-hero-muted: #475569;
@@ -1243,11 +1261,18 @@ html[data-theme="light"][data-event="christmas"] {
   --ev-accent-ink: #FFFFFF;
 }
 
-/* Special Theme 2: SUMMER */
+/* Special Theme 2: SUMMER (Tropical Sunbeams + Turquoise Lagoon) */
 html[data-event="summer"] {
-  --ev-sky-1: #0C3554;
-  --ev-sky-2: #125E82;
-  --ev-sky-3: #1E8296;
+  --zw-bg-page: #10161D;
+  --ev-sky-1: #102A43;
+  --ev-sky-2: #154E6B;
+  --ev-sky-3: #1A7588;
+  --ev-hero-bg:
+    radial-gradient(460px 260px at 90% 6%, rgba(253, 224, 71, 0.34), transparent 65%),
+    radial-gradient(480px 220px at 14% 92%, rgba(6, 182, 212, 0.25), transparent 65%),
+    linear-gradient(162deg, #102A43 0%, #154E6B 54%, #1A7588 100%);
+  --ev-hero-border: rgba(251, 191, 36, 0.52);
+  --ev-hero-glow: rgba(251, 191, 36, 0.20);
   --ev-hero-accent: #FFD13B;
   --ev-hero-eyebrow: #FDE047;
   --ev-accent: #FBBF24;
@@ -1260,12 +1285,17 @@ html[data-event="summer"] {
   --ev-ground-bot: #06B6D4;
   --ev-glow-1: rgba(251, 191, 36, 0.22);
   --ev-glow-2: rgba(6, 182, 212, 0.18);
-  --ev-hairline: linear-gradient(90deg, #F59E0B 0%, #FDE047 50%, #06B6D4 100%);
 }
 html[data-theme="light"][data-event="summer"] {
+  --zw-bg-page: #FAF8F2;
   --ev-sky-1: #FFFBEB;
   --ev-sky-2: #FEF3C7;
-  --ev-sky-3: #D9F4FF;
+  --ev-sky-3: #CCFBF1;
+  --ev-hero-bg:
+    radial-gradient(460px 220px at 88% 8%, rgba(251, 191, 36, 0.34), transparent 62%),
+    linear-gradient(165deg, #FFFBEB 0%, #FEF3C7 52%, #CCFBF1 100%);
+  --ev-hero-border: #F59E0B;
+  --ev-hero-glow: rgba(245, 158, 11, 0.16);
   --ev-hero-text: #1C1917;
   --ev-hero-sub: #44403C;
   --ev-hero-muted: #57534E;
@@ -1281,11 +1311,18 @@ html[data-theme="light"][data-event="summer"] {
   --ev-accent-ink: #FFFFFF;
 }
 
-/* Special Theme 3: HALLOWEEN */
+/* Special Theme 3: HALLOWEEN (Harvest Moon + Haunted Glow) */
 html[data-event="halloween"] {
-  --ev-sky-1: #140D22;
-  --ev-sky-2: #24153B;
-  --ev-sky-3: #371C4B;
+  --zw-bg-page: #110D19;
+  --ev-sky-1: #120B21;
+  --ev-sky-2: #21123B;
+  --ev-sky-3: #2E1645;
+  --ev-hero-bg:
+    radial-gradient(360px 240px at 84% 18%, rgba(249, 115, 22, 0.30), transparent 62%),
+    radial-gradient(500px 240px at 18% 82%, rgba(147, 51, 234, 0.28), transparent 68%),
+    linear-gradient(168deg, #120B21 0%, #21123B 54%, #2E1645 100%);
+  --ev-hero-border: rgba(249, 115, 22, 0.54);
+  --ev-hero-glow: rgba(168, 85, 247, 0.24);
   --ev-hero-accent: #FB923C;
   --ev-hero-eyebrow: #FDBA74;
   --ev-accent: #F97316;
@@ -1298,12 +1335,17 @@ html[data-event="halloween"] {
   --ev-ground-bot: #1E1B4B;
   --ev-glow-1: rgba(168, 85, 247, 0.24);
   --ev-glow-2: rgba(249, 115, 22, 0.18);
-  --ev-hairline: linear-gradient(90deg, #9333EA 0%, #F97316 50%, #A855F7 100%);
 }
 html[data-theme="light"][data-event="halloween"] {
+  --zw-bg-page: #F7F3FB;
   --ev-sky-1: #FAF5FF;
   --ev-sky-2: #F3E8FF;
   --ev-sky-3: #FFEDD5;
+  --ev-hero-bg:
+    radial-gradient(420px 220px at 85% 14%, rgba(249, 115, 22, 0.22), transparent 62%),
+    linear-gradient(165deg, #FAF5FF 0%, #F3E8FF 52%, #FFEDD5 100%);
+  --ev-hero-border: #A855F7;
+  --ev-hero-glow: rgba(147, 51, 234, 0.16);
   --ev-hero-text: #2E1065;
   --ev-hero-sub: #4C1D95;
   --ev-hero-muted: #6B21A8;
@@ -1319,31 +1361,152 @@ html[data-theme="light"][data-event="halloween"] {
   --ev-accent-ink: #FFFFFF;
 }
 
-/* Subtle Seasonal Hairline Accent on Navbar when a special season is active */
+/* ========================================================================= */
+/* CRISP NON-STRETCHED SEASONAL VOXEL FRAME DECORATIONS                      */
+/* ========================================================================= */
 .zwush-nav-pill {
   position: relative;
 }
-html[data-event="christmas"] .zwush-nav-pill::before,
-html[data-event="summer"] .zwush-nav-pill::before,
-html[data-event="halloween"] .zwush-nav-pill::before {
-  content: "";
+
+/* Crisp Pixel Repeating Snow Cap (Hero & Event Showcase outer top overhang) */
+.zwush-snow-cap-tile {
   position: absolute;
-  top: 0;
-  left: 16px;
-  right: 16px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--ev-hairline);
+  left: 10px;
+  right: 10px;
+  top: -6px;
+  height: 22px;
   pointer-events: none;
+  z-index: 30;
+  background-repeat: repeat-x;
+  background-size: 96px 22px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22' viewBox='0 0 96 22'%3E%3Cpath d='M0,6 h12 v4 h8 v-4 h16 v6 h10 v-6 h14 v3 h12 v5 h8 v-5 h16 v-9 H0 Z' fill='%23F8FAFC'/%3E%3Cpath d='M12,10 h8 v3 h-8 Z M36,12 h10 v4 h-10 Z M72,14 h8 v4 h-8 Z' fill='%23BAE6FD'/%3E%3Crect x='39' y='16' width='4' height='4' fill='%237DD3FC' opacity='0.85'/%3E%3Crect x='74' y='18' width='3' height='4' fill='%237DD3FC' opacity='0.8'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 3px rgba(14, 165, 233, 0.24));
+}
+.zwush-snow-cap-tile.zwush-snow-cap-sale {
+  top: -5px;
+  height: 18px;
+  background-size: 80px 18px;
 }
 
-/* Seasonal Hero Top Decoration Strip */
+/* Mini Pixel Snow Dusting on Navbar, Event Showcase Square Cards, and Catalog Cards in Christmas */
+html[data-event="christmas"] .zwush-nav-pill::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: -3px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 20;
+  background-repeat: repeat-x;
+  background-size: 64px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='12' viewBox='0 0 64 12'%3E%3Cpath d='M0,4 h10 v3 h8 v-3 h16 v4 h10 v-4 h20 v-4 H0 Z' fill='%23F8FAFC'/%3E%3Crect x='10' y='7' width='8' height='2' fill='%23BAE6FD'/%3E%3Crect x='34' y='8' width='10' height='2' fill='%237DD3FC'/%3E%3C/svg%3E");
+}
+html[data-event="christmas"] .zwush-sale-slide::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -4px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 20;
+  background-repeat: repeat-x;
+  background-size: 64px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='12' viewBox='0 0 64 12'%3E%3Cpath d='M0,4 h10 v3 h8 v-3 h16 v4 h10 v-4 h20 v-4 H0 Z' fill='%23F8FAFC'/%3E%3Crect x='10' y='7' width='8' height='2' fill='%23BAE6FD'/%3E%3Crect x='34' y='8' width='10' height='2' fill='%237DD3FC'/%3E%3C/svg%3E");
+}
+html[data-event="christmas"] .zwush-card::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  height: 10px;
+  pointer-events: none;
+  z-index: 20;
+  background-repeat: repeat-x;
+  background-size: 64px 10px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='12' viewBox='0 0 64 12'%3E%3Cpath d='M0,4 h10 v3 h8 v-3 h16 v4 h10 v-4 h20 v-4 H0 Z' fill='%23F8FAFC'/%3E%3Crect x='10' y='7' width='8' height='2' fill='%23BAE6FD'/%3E%3Crect x='34' y='8' width='10' height='2' fill='%237DD3FC'/%3E%3C/svg%3E");
+}
+
+/* Crisp Non-Stretched Pixel Summer Ocean Wave Tile (Hero Bottom) */
+.zwush-summer-wave-tile {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  pointer-events: none;
+  z-index: 4;
+  background-repeat: repeat-x;
+  background-size: 64px 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='18' viewBox='0 0 64 18'%3E%3Cpath d='M0,10 h12 v-4 h16 v4 h12 v-4 h16 v4 h8 v8 H0 Z' fill='%2306B6D4' opacity='0.35'/%3E%3Cpath d='M0,14 h8 v-3 h16 v3 h16 v-3 h16 v3 h8 v4 H0 Z' fill='%2367E8F9' opacity='0.32'/%3E%3C/svg%3E");
+}
+
+/* Crisp Non-Stretched Haunted Iron Fence Silhouette (Hero Bottom) */
+.zwush-halloween-fence-tile {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  pointer-events: none;
+  z-index: 4;
+  background-repeat: repeat-x;
+  background-size: 64px 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='30' viewBox='0 0 64 30'%3E%3Cpath d='M6,30 V8 L10,2 L14,8 V30 Z M26,30 V10 L30,4 L34,10 V30 Z M46,30 V8 L50,2 L54,8 V30 Z' fill='%23090512' opacity='0.38'/%3E%3Crect x='0' y='15' width='64' height='3' fill='%23090512' opacity='0.36'/%3E%3Crect x='0' y='24' width='64' height='3' fill='%23090512' opacity='0.36'/%3E%3C/svg%3E");
+}
+html[data-theme="light"] .zwush-halloween-fence-tile {
+  opacity: 0.5;
+}
+
+/* Adaptive Cobweb Stroke Color (crisp on both Dark & Light surfaces) */
+.zwush-cobweb-art {
+  color: #E2E8F0;
+}
+html[data-theme="light"] .zwush-cobweb-art {
+  color: #6B21A8;
+}
+
+/* Gentle Christmas Fairy-Light Twinkle (paused on low-RAM & reduced-motion) */
+@keyframes zwushBulbTwinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.zwush-twinkle-a { animation: zwushBulbTwinkle 2.4s ease-in-out infinite; }
+.zwush-twinkle-b { animation: zwushBulbTwinkle 2.4s ease-in-out 1.2s infinite; }
+html[data-perf="low"] .zwush-twinkle-a,
+html[data-perf="low"] .zwush-twinkle-b,
+html[data-perf="low"] .zwush-snow-cap-tile {
+  animation: none !important;
+  filter: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zwush-twinkle-a,
+  .zwush-twinkle-b {
+    animation: none !important;
+  }
+}
+
+/* Seasonal Hero Full-Frame Decoration Layer */
 #zwushHeroTopDecor {
   position: absolute;
-  inset: 0 0 auto 0;
+  inset: 0;
   z-index: 5;
   pointer-events: none;
   overflow: hidden;
+}
+html[data-event="christmas"] .zwush-hero-sky,
+html[data-event="summer"] .zwush-hero-sky,
+html[data-event="halloween"] .zwush-hero-sky {
+  padding-top: 2.35rem;
+}
+@media (min-width: 640px) {
+  html[data-event="christmas"] .zwush-hero-sky,
+  html[data-event="summer"] .zwush-hero-sky,
+  html[data-event="halloween"] .zwush-hero-sky {
+    padding-top: 2.85rem;
+  }
 }
 
 /* Legal Modal (ToS, Privacy Policy, Refund Policy) — bulletproof block layout (prevents WebKit flex collapse) */
@@ -1391,22 +1554,22 @@ html[data-theme="light"] #legalModalBody strong {
   font-size: 0.8125rem;
 }
 
-/* Dark Charcoal Surface Overrides (replaces legacy navy blue) */
+/* Dark Charcoal & Seasonal Page Backdrop Overrides */
 html[data-theme="dark"],
 html[data-theme="dark"] body,
 html[data-theme="dark"] .fixed.bg-\[\#050D1E\] {
-  background-color: #111318 !important;
+  background-color: var(--zw-bg-page) !important;
 }
 html[data-theme="light"],
 html[data-theme="light"] body,
 html[data-theme="light"] .fixed.bg-\[\#050D1E\] {
-  background-color: #F5F6F8 !important;
+  background-color: var(--zw-bg-page) !important;
 }
 html[data-theme="dark"] .bg-gradient-to-b.from-\[\#050D1E\]\/40 {
-  background-image: linear-gradient(to bottom, rgba(17, 19, 24, 0.45), transparent, #111318) !important;
+  background-image: linear-gradient(to bottom, rgba(17, 19, 24, 0.45), transparent, var(--zw-bg-page)) !important;
 }
 html[data-theme="light"] .bg-gradient-to-b.from-\[\#050D1E\]\/40 {
-  background-image: linear-gradient(to bottom, rgba(245, 246, 248, 0.55), transparent, #F5F6F8) !important;
+  background-image: linear-gradient(to bottom, rgba(245, 246, 248, 0.55), transparent, var(--zw-bg-page)) !important;
 }
 
 /* Clean Soft Voxel dot/grid backdrop (zero honeycomb) */
@@ -1604,18 +1767,24 @@ html[data-theme="light"] .zwush-popover {
 
 /* Adaptive Voxel Diorama Hero (Follows Dark/Light AND Seasonal Event) */
 .zwush-hero-shell {
+  position: relative;
   border-radius: 18px;
-  overflow: hidden;
-  border: 1.5px solid var(--zw-border-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 5px 0 var(--vx-lip), 0 18px 40px rgba(0, 0, 0, 0.22);
+  overflow: visible;
+  border: 1.5px solid var(--ev-hero-border, var(--zw-border-strong));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 5px 0 var(--vx-lip), 0 18px 40px var(--ev-hero-glow, rgba(0, 0, 0, 0.22));
 }
 html[data-theme="light"] .zwush-hero-shell {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 5px 0 var(--vx-lip), 0 14px 32px rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 5px 0 var(--vx-lip), 0 14px 32px var(--ev-hero-glow, rgba(15, 23, 42, 0.08));
+}
+.zwush-hero-clip {
+  position: relative;
+  border-radius: 16.5px;
+  overflow: hidden;
 }
 .zwush-hero-sky {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(168deg, var(--ev-sky-1) 0%, var(--ev-sky-2) 56%, var(--ev-sky-3) 100%);
+  background: var(--ev-hero-bg, linear-gradient(168deg, var(--ev-sky-1) 0%, var(--ev-sky-2) 56%, var(--ev-sky-3) 100%));
   color: var(--ev-hero-text);
   transition: background 240ms ease, color 200ms ease;
 }
@@ -1826,30 +1995,40 @@ html[data-theme="light"] #hiveSaleShowcaseCard.zwush-banner-spotlight {
   --hl-card-bg: linear-gradient(180deg, rgba(254, 205, 53, 0.11) 0%, #1A1D24 44%, #15181F 100%);
   --hl-glow: rgba(254, 205, 53, 0.17);
   --hl-wrap-bg: linear-gradient(155deg, rgba(254, 205, 53, 0.09) 0%, #161920 55%, #13161C 100%);
+  position: relative;
+  overflow: visible;
   background: var(--hl-wrap-bg);
   border: 1.5px solid var(--hl-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 0 var(--vx-lip), 0 0 24px var(--hl-glow);
 }
 html[data-event="christmas"] .zwush-sale-showcase {
-  --hl-border: rgba(125, 211, 252, 0.52);
-  --hl-card-border: rgba(125, 211, 252, 0.42);
-  --hl-card-bg: linear-gradient(180deg, rgba(56, 189, 248, 0.14) 0%, #171E2B 44%, #131822 100%);
-  --hl-glow: rgba(56, 189, 248, 0.20);
-  --hl-wrap-bg: linear-gradient(155deg, rgba(56, 189, 248, 0.11) 0%, #151B26 55%, #121720 100%);
+  --hl-border: rgba(186, 230, 253, 0.52);
+  --hl-card-border: rgba(186, 230, 253, 0.44);
+  --hl-card-bg: linear-gradient(180deg, rgba(186, 230, 253, 0.13) 0%, #162132 45%, #121926 100%);
+  --hl-glow: rgba(56, 189, 248, 0.22);
+  --hl-wrap-bg:
+    radial-gradient(420px 180px at 15% 0%, rgba(186, 230, 253, 0.16), transparent 70%),
+    linear-gradient(165deg, #102036 0%, #141C29 58%, #101622 100%);
 }
 html[data-event="summer"] .zwush-sale-showcase {
   --hl-border: rgba(251, 191, 36, 0.54);
   --hl-card-border: rgba(251, 191, 36, 0.44);
-  --hl-card-bg: linear-gradient(180deg, rgba(251, 191, 36, 0.13) 0%, #1F1D19 44%, #17171B 100%);
-  --hl-glow: rgba(251, 191, 36, 0.18);
-  --hl-wrap-bg: linear-gradient(155deg, rgba(251, 191, 36, 0.10) 0%, #1A1A1E 55%, #15161B 100%);
+  --hl-card-bg: linear-gradient(180deg, rgba(251, 191, 36, 0.14) 0%, #1F1E1C 46%, #16181E 100%);
+  --hl-glow: rgba(251, 191, 36, 0.20);
+  --hl-wrap-bg:
+    radial-gradient(420px 180px at 88% 0%, rgba(251, 191, 36, 0.18), transparent 68%),
+    radial-gradient(360px 160px at 10% 100%, rgba(6, 182, 212, 0.14), transparent 68%),
+    linear-gradient(165deg, #1B2128 0%, #171B22 60%, #13171D 100%);
 }
 html[data-event="halloween"] .zwush-sale-showcase {
-  --hl-border: rgba(249, 115, 22, 0.54);
-  --hl-card-border: rgba(249, 115, 22, 0.44);
-  --hl-card-bg: linear-gradient(180deg, rgba(168, 85, 247, 0.16) 0%, #1C1826 46%, #15141D 100%);
-  --hl-glow: rgba(249, 115, 22, 0.20);
-  --hl-wrap-bg: linear-gradient(155deg, rgba(168, 85, 247, 0.13) 0%, #181622 55%, #13131A 100%);
+  --hl-border: rgba(249, 115, 22, 0.56);
+  --hl-card-border: rgba(249, 115, 22, 0.46);
+  --hl-card-bg: linear-gradient(180deg, rgba(168, 85, 247, 0.17) 0%, #1C1728 48%, #14121C 100%);
+  --hl-glow: rgba(168, 85, 247, 0.24);
+  --hl-wrap-bg:
+    radial-gradient(380px 160px at 14% 0%, rgba(168, 85, 247, 0.22), transparent 70%),
+    radial-gradient(320px 140px at 88% 100%, rgba(249, 115, 22, 0.16), transparent 70%),
+    linear-gradient(165deg, #1B1429 0%, #161221 58%, #12101A 100%);
 }
 
 /* Light Mode Seasonal Variants */
@@ -1862,31 +2041,41 @@ html[data-theme="light"] .zwush-sale-showcase {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 0 var(--vx-lip), 0 0 20px var(--hl-glow);
 }
 html[data-theme="light"][data-event="christmas"] .zwush-sale-showcase {
-  --hl-border: #38BDF8;
+  --hl-border: #60A5FA;
   --hl-card-border: #60A5FA;
-  --hl-card-bg: linear-gradient(180deg, #EFF6FF 0%, #FFFFFF 48%, #FFFFFF 100%);
-  --hl-glow: rgba(56, 189, 248, 0.16);
-  --hl-wrap-bg: linear-gradient(155deg, #DBEAFE 0%, #FFFFFF 60%);
+  --hl-card-bg: linear-gradient(180deg, #EFF6FF 0%, #FFFFFF 52%, #FFFFFF 100%);
+  --hl-glow: rgba(56, 189, 248, 0.18);
+  --hl-wrap-bg: linear-gradient(160deg, #DBEAFE 0%, #F8FBFF 55%, #FFFFFF 100%);
 }
 html[data-theme="light"][data-event="summer"] .zwush-sale-showcase {
   --hl-border: #F59E0B;
   --hl-card-border: #FB923C;
-  --hl-card-bg: linear-gradient(180deg, #FFF7ED 0%, #FFFFFF 48%, #FFFFFF 100%);
-  --hl-glow: rgba(249, 115, 22, 0.14);
-  --hl-wrap-bg: linear-gradient(155deg, #FFEDD5 0%, #FFFFFF 60%);
+  --hl-card-bg: linear-gradient(180deg, #FFF7ED 0%, #FFFFFF 52%, #FFFFFF 100%);
+  --hl-glow: rgba(245, 158, 11, 0.16);
+  --hl-wrap-bg: linear-gradient(160deg, #FEF3C7 0%, #FFFDF7 55%, #ECFEFF 100%);
 }
 html[data-theme="light"][data-event="halloween"] .zwush-sale-showcase {
-  --hl-border: #9333EA;
+  --hl-border: #A855F7;
   --hl-card-border: #F97316;
-  --hl-card-bg: linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 48%, #FFFFFF 100%);
-  --hl-glow: rgba(147, 51, 234, 0.14);
-  --hl-wrap-bg: linear-gradient(155deg, #F3E8FF 0%, #FFFFFF 60%);
+  --hl-card-bg: linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 52%, #FFFFFF 100%);
+  --hl-glow: rgba(147, 51, 234, 0.16);
+  --hl-wrap-bg: linear-gradient(160deg, #F3E8FF 0%, #FFFDFC 58%, #FFF7ED 100%);
 }
 
-.zwush-sale-top-strip {
-  height: 3px;
-  width: 100%;
-  background: var(--ev-hairline);
+.zwush-sale-clip {
+  position: relative;
+  border-radius: 14.5px;
+  overflow: hidden;
+}
+#zwushSaleInnerDecor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+html[data-event="christmas"] .zwush-sale-content,
+html[data-event="summer"] .zwush-sale-content {
+  padding-top: 1.25rem;
 }
 
 .zwush-sale-live-pill {
@@ -1967,7 +2156,7 @@ html[data-theme="light"] .zwush-sale-nav-btn:hover:not(:disabled) {
   gap: 0.625rem;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px 2px 10px;
+  padding: 8px 2px 10px;
   scroll-snap-type: x proximity;
   overscroll-behavior-x: contain;
   touch-action: manipulation;
