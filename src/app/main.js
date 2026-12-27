@@ -2583,6 +2583,10 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       const pct = Number(item.pricing?.hiveEventDiscountPercent) || 0;
       return Math.max(mx, pct);
     }, Number(activeHiveSaleMeta?.discountPercent) || 0);
+    const maxStorePct = sortedSaleItems.reduce((mx, item) => {
+      const pct = Number(item.pricing?.storeDiscountPercent) || 0;
+      return Math.max(mx, pct);
+    }, 0);
 
     const titleEl = document.getElementById("hiveSaleShowcaseTitle");
     const subtitleEl = document.getElementById("hiveSaleShowcaseSubtitle");
@@ -2591,7 +2595,13 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const statusEl = document.getElementById("hiveSaleShowcaseStatus");
 
     if (titleEl) {
-      titleEl.textContent = maxEventPct > 0 ? `${eventName} -${maxEventPct}%` : eventName;
+      if (maxEventPct > 0 && maxStorePct > 0) {
+        titleEl.textContent = `${eventName} -${maxEventPct}% + ${maxStorePct}%`;
+      } else if (maxEventPct > 0) {
+        titleEl.textContent = `${eventName} -${maxEventPct}%`;
+      } else {
+        titleEl.textContent = eventName;
+      }
     }
     if (subtitleEl) {
       subtitleEl.textContent =
@@ -2618,6 +2628,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
           activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
         );
         const eventPct = ip ? Number(ip.hiveEventDiscountPercent) || 0 : 0;
+        const storePct = ip ? Number(ip.storeDiscountPercent) || 0 : 0;
+        const totalSavePct = ip ? Number(ip.totalSavedPercent) || 0 : 0;
+        const stackedBadgeText =
+          eventPct > 0 && storePct > 0
+            ? `-${eventPct}%+${storePct}%`
+            : `-${eventPct}%`;
         const officialFormatted = ip
           ? formatServerMoney(ip.officialTotalDisplay, ip.currency)
           : formatIdrExact(item.price);
@@ -2649,14 +2665,17 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             <div class="min-w-0">
               <div class="relative h-[74px] rounded-lg zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-2"} border border-[#15284D] flex items-center justify-center overflow-hidden">
                 <span class="zwush-stage-pill absolute top-1.5 left-1.5 z-10 px-1 py-0.5 rounded border font-mono text-[8px] font-extrabold leading-none ${badge.cls}">${escapeHtml(badge.label)}</span>
-                <span class="zwush-sale-card-badge absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded font-mono text-[9px] font-black leading-none">-${eventPct}%</span>
+                <span class="zwush-sale-card-badge absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded font-mono text-[9px] font-black leading-none">${stackedBadgeText}</span>
                 ${artworkHtml}
               </div>
 
               <h3 class="line-clamp-2 min-h-[2rem] font-extrabold text-xs text-white leading-tight mt-2" title="${escapeHtml(cardTitle)}">${escapeHtml(cardTitle)}</h3>
 
               <div class="mt-1 space-y-0.5 min-w-0">
-                <div class="font-mono text-[10px] text-slate-400 line-through leading-tight">${officialFormatted}</div>
+                <div class="flex flex-wrap items-center gap-1 min-w-0">
+                  <span class="font-mono text-[10px] text-slate-400 line-through leading-tight">${officialFormatted}</span>
+                  ${totalSavePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[8.5px] font-extrabold text-emerald-300 leading-none shrink-0">-${totalSavePct}%</span>` : ""}
+                </div>
                 <div class="flex flex-wrap items-center gap-1 min-w-0">
                   <div class="font-mono text-[13px] font-black text-emerald-400 leading-tight">${activePriceFormatted}</div>
                   ${
@@ -3156,10 +3175,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         hasAnyOfficialDiscount ? officialTotalDisplay : storePriceDisplay,
         cur
       );
-      officialValue.className =
-        hasAnyOfficialDiscount
-          ? "font-mono text-slate-400 line-through"
-          : "font-mono text-slate-200";
+      officialValue.className = "font-mono text-slate-200";
     }
 
     if (hiveEventRow && hiveEventLabel && hiveEventValue) {
