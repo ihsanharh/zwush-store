@@ -1481,10 +1481,14 @@ html[data-theme="dark"] .bg-\[\#061638\]\/70,
 html[data-theme="dark"] .bg-\[\#08152E\],
 html[data-theme="dark"] .bg-\[\#08152E\]\/95,
 html[data-theme="dark"] .bg-\[\#081226\],
+html[data-theme="dark"] .bg-\[\#07142D\],
 html[data-theme="dark"] .bg-\[\#07142D\]\/95,
+html[data-theme="dark"] .bg-\[\#071631\],
 html[data-theme="dark"] .bg-\[\#071631\]\/95,
+html[data-theme="dark"] .bg-\[\#081733\],
 html[data-theme="dark"] .bg-\[\#081733\]\/95 { background-color: #15181F !important; }
 
+html[data-theme="dark"] .bg-\[\#102246\],
 html[data-theme="dark"] .bg-\[\#14274E\],
 html[data-theme="dark"] .bg-\[\#15284D\],
 html[data-theme="dark"] .bg-\[\#15284D\]\/70,
@@ -1492,6 +1496,16 @@ html[data-theme="dark"] .bg-\[\#0C1D3F\],
 html[data-theme="dark"] .hover\:bg-\[\#14274E\]:hover,
 html[data-theme="dark"] .hover\:bg-\[\#102246\]:hover,
 html[data-theme="dark"] .hover\:bg-\[\#0C1A35\]:hover { background-color: #242833 !important; }
+
+html[data-theme="dark"] #qrisPaidProgressCard {
+  background-color: #161920 !important;
+  border-color: rgba(52, 211, 153, 0.32) !important;
+}
+html[data-theme="dark"] #modalNumBadge {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+  border-color: #3A4152 !important;
+  color: var(--ev-accent) !important;
+}
 
 html[data-theme="dark"] .bg-\[\#1E3A6E\],
 html[data-theme="dark"] .hover\:bg-\[\#1E3A6E\]:hover { background-color: #2F3544 !important; }
