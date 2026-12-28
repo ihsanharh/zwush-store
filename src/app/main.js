@@ -337,8 +337,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     } catch {}
     if (storefrontConfig?.theme) {
       seasonalThemeEngine.applyServerThemeConfig(storefrontConfig.theme);
-    } else {
-      seasonalThemeEngine.applyServerThemeConfig({ event: "default", fxEnabled: true });
+    } else if (!window.__ZWUSH_SERVER_THEME__) {
+      seasonalThemeEngine.applyServerThemeConfig({ event: "default", fxEnabled: true }, { persist: false });
     }
   }
 
@@ -668,9 +668,13 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     document.querySelectorAll("[data-promo-dot]").forEach((dot) => {
       const idx = Number(dot.getAttribute("data-promo-dot"));
       const isActive = idx === activePromoIndex;
-      dot.className = isActive
-        ? "h-2 w-6 rounded-full bg-[#2D8CFF] transition-all"
-        : "h-2 w-2 rounded-full bg-slate-500/50 hover:bg-slate-400 transition-all";
+      dot.setAttribute("aria-current", isActive ? "true" : "false");
+      const pill = dot.querySelector("[data-promo-dot-pill]");
+      if (pill) {
+        pill.className = isActive
+          ? "block h-2 w-6 rounded-full bg-[#2D8CFF] transition-all"
+          : "block h-2 w-2 rounded-full bg-slate-500/50 group-hover:bg-slate-400 transition-all";
+      }
     });
   }
 
@@ -921,7 +925,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         ? promoBanners
             .map(
               (_b, idx) =>
-                `<button type="button" data-promo-dot="${idx}" data-action="goToPromoSlide" data-arg="${idx}" aria-label="Slide ${idx + 1}"></button>`
+                `<button type="button" data-promo-dot="${idx}" data-action="goToPromoSlide" data-arg="${idx}" aria-label="Slide ${idx + 1}" class="group min-w-[28px] h-7 px-1 inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8CFF]"><span data-promo-dot-pill class="block h-2 w-2 rounded-full bg-slate-500/50 transition-all"></span></button>`
             )
             .join("")
         : "";
@@ -2569,10 +2573,17 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
 
     if (typeof ResizeObserver === "function") {
-      const ro = new ResizeObserver(() => syncHiveSaleShowcaseNavState(false));
+      let roRafId = null;
+      const ro = new ResizeObserver(() => {
+        if (roRafId) return;
+        roRafId = requestAnimationFrame(() => {
+          roRafId = null;
+          syncHiveSaleShowcaseNavState(false);
+        });
+      });
       ro.observe(track);
     } else {
-      window.addEventListener("resize", () => syncHiveSaleShowcaseNavState(false), { passive: true });
+      window.addEventListener("resize", () => requestAnimationFrame(() => syncHiveSaleShowcaseNavState(false)), { passive: true });
     }
   }
 
@@ -2705,7 +2716,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         });
 
         return `
-          <article
+          <div
             role="group"
             aria-roledescription="slide"
             aria-label="${escapeHtml(slideAria)}"
@@ -2745,7 +2756,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
             >
               ${escapeHtml(buyLabel)}
             </button>
-          </article>
+          </div>
         `;
       })
       .join("");

@@ -2,11 +2,11 @@ export const MAX_PROXY_BODY_BYTES = 64 * 1024;
 
 export const PAGE_CSP = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self'",
+    "connect-src 'self' https://cloudflareinsights.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -153,10 +153,10 @@ export function getApiCachePolicy(
         const hasVersion = (searchParams?.get("v") || "").trim().length > 0;
         return {
             clientHeader: hasVersion
-                ? "public, max-age=86400, stale-while-revalidate=604800"
+                ? "public, max-age=2592000, immutable"
                 : "public, max-age=300, stale-while-revalidate=600",
             edgeHeader: hasVersion
-                ? "public, s-maxage=86400, stale-while-revalidate=604800"
+                ? "public, s-maxage=2592000, stale-while-revalidate=86400"
                 : "public, s-maxage=600, stale-while-revalidate=600",
             edgeCacheable: true,
         };

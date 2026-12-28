@@ -487,13 +487,64 @@ export function createSeasonalThemeEngine() {
     }
   }
 
-  function applyServerThemeConfig(cfg) {
+  const CACHED_THEME_KEY = "zwush_cached_theme_cfg";
+  let lastAppliedSig = "";
+
+  function readBootThemeConfig() {
+    if (typeof window !== "undefined" && window.__ZWUSH_SERVER_THEME__ && typeof window.__ZWUSH_SERVER_THEME__ === "object") {
+      return window.__ZWUSH_SERVER_THEME__;
+    }
+    try {
+      const raw = localStorage.getItem(CACHED_THEME_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch {}
+    const attrEv = document.documentElement.dataset.event;
+    if (attrEv && ZWUSH_EVENT_THEMES[attrEv]) {
+      return { event: attrEv, fxEnabled: true };
+    }
+    return { event: "default", fxEnabled: true };
+  }
+
+  function applyServerThemeConfig(cfg, options = {}) {
     const safe = cfg && typeof cfg === "object" ? cfg : {};
     let eventKey = String(safe.event || "default").trim().toLowerCase();
     if (eventKey === "winter" || eventKey === "natal") eventKey = "christmas";
     if (eventKey === "spooky" || eventKey === "october") eventKey = "halloween";
-    currentEvent = ZWUSH_EVENT_THEMES[eventKey] ? eventKey : "default";
-    fxEnabled = safe.fxEnabled !== false;
+    const resolvedEvent = ZWUSH_EVENT_THEMES[eventKey] ? eventKey : "default";
+    const nextFx = safe.fxEnabled !== false;
+
+    if (options.persist !== false) {
+      try {
+        localStorage.setItem(
+          CACHED_THEME_KEY,
+          JSON.stringify({
+            event: resolvedEvent,
+            fxEnabled: nextFx,
+            symbol: typeof safe.symbol === "string" ? safe.symbol : undefined,
+            particleKind: typeof safe.particleKind === "string" ? safe.particleKind : undefined,
+            cssVars: safe.cssVars && typeof safe.cssVars === "object" ? safe.cssVars : undefined,
+          })
+        );
+      } catch {}
+    }
+
+    const nextSig = JSON.stringify([
+      resolvedEvent,
+      nextFx,
+      safe.symbol || "",
+      safe.particleKind || "",
+      safe.cssVars || null,
+    ]);
+    if (lastAppliedSig && nextSig === lastAppliedSig) {
+      return;
+    }
+    lastAppliedSig = nextSig;
+
+    currentEvent = resolvedEvent;
+    fxEnabled = nextFx;
 
     const t = ZWUSH_EVENT_THEMES[currentEvent];
     document.documentElement.dataset.event = currentEvent;
@@ -751,7 +802,10 @@ export function createSeasonalThemeEngine() {
       { passive: true }
     );
 
-    applyServerThemeConfig({ event: "default", fxEnabled: true });
+    const bootCfg = readBootThemeConfig();
+    applyServerThemeConfig(bootCfg, {
+      persist: Boolean(typeof window !== "undefined" && window.__ZWUSH_SERVER_THEME__),
+    });
   }
 
   return {

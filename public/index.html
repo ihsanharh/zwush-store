@@ -119,6 +119,21 @@
         document.documentElement.dataset.themePref = pref;
         document.documentElement.dataset.theme = resolved;
         document.documentElement.style.colorScheme = resolved;
+        var ev = document.documentElement.dataset.event || "";
+        var srvTheme = window.__ZWUSH_SERVER_THEME__;
+        if (srvTheme && typeof srvTheme.event === "string") {
+          ev = srvTheme.event;
+          localStorage.setItem("zwush_cached_theme_cfg", JSON.stringify(srvTheme));
+        } else if (!ev) {
+          var cachedRaw = localStorage.getItem("zwush_cached_theme_cfg");
+          if (cachedRaw) {
+            var parsed = JSON.parse(cachedRaw);
+            if (parsed && typeof parsed.event === "string") ev = parsed.event;
+          }
+        }
+        if (ev === "christmas" || ev === "summer" || ev === "halloween" || ev === "default") {
+          document.documentElement.dataset.event = ev;
+        }
         var chromeColor = resolved === "light" ? "#F5F6F8" : "#111318";
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", chromeColor);
@@ -129,7 +144,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./app.min.css?v=20261228a" />
+  <link rel="stylesheet" href="./app.min.css?v=20261228b" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
   <canvas id="zwushSeasonalCanvas" aria-hidden="true"></canvas>
@@ -367,7 +382,7 @@
               </p>
 
               <!-- Live Order Feed Ticker -->
-              <div id="liveOrderFeedWrap" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs max-w-full">
+              <div id="liveOrderFeedWrap" class="inline-flex items-center gap-2 px-3 py-1.5 min-h-[30px] rounded-xl border text-xs max-w-full">
                 <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold shrink-0">LIVE</span>
                 <span id="liveOrderFeedText" class="leading-snug break-words">Memuat transaksi terbaru...</span>
               </div>
@@ -386,7 +401,7 @@
             <!-- Right Voxel Diorama Scene -->
             <div class="lg:col-span-5 flex justify-center">
               <div class="w-full max-w-md">
-                <svg viewBox="0 0 420 270" class="zwush-hero-svg w-full h-auto drop-shadow-xl" fill="none" aria-label="Ilustrasi Voxel The Hive dan Minecoins">
+                <svg viewBox="0 0 420 270" width="420" height="270" class="zwush-hero-svg w-full h-auto drop-shadow-xl" fill="none" aria-label="Ilustrasi Voxel The Hive dan Minecoins">
                   <!-- Dynamic Seasonal Sky Backdrop Props (Sun / Moon & Bats / Winter Stars) -->
                   <g id="zwushDioramaSkyProps"></g>
 
@@ -648,7 +663,7 @@
           ›
         </button>
 
-        <div id="promoCarouselDots" class="hidden flex items-center justify-center gap-1.5 py-2.5 px-4 border-t border-[#15284D] bg-[#061638]/70"></div>
+        <div id="promoCarouselDots" class="hidden flex items-center justify-center gap-0.5 py-1 px-4 border-t border-[#15284D] bg-[#061638]/70"></div>
       </div>
     </div>
   </section>
@@ -1781,6 +1796,6 @@
   </div>
 
   <script defer src="./i18n.js?v=20261228a"></script>
-  <script defer src="./app.js?v=20261228b"></script>
+  <script defer src="./app.js?v=20261228c"></script>
 </body>
 </html>

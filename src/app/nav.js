@@ -7,15 +7,15 @@ export function initNavbarScrollAndSpy(onRefreshReady) {
   ];
 
   const recomputeOffsets = () => {
+    if (window.innerWidth < 1024) return;
     for (let i = 0; i < sections.length; i++) {
       const s = sections[i];
       if (s.sectionEl) s.top = s.sectionEl.offsetTop;
     }
   };
   if (typeof onRefreshReady === "function") {
-    onRefreshReady(recomputeOffsets);
+    onRefreshReady(() => requestAnimationFrame(recomputeOffsets));
   }
-  recomputeOffsets();
 
   let ticking = false;
   let lastScrolled = null;
@@ -65,11 +65,14 @@ export function initNavbarScrollAndSpy(onRefreshReady) {
     "resize",
     () => {
       if (resizeTimer) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(recomputeOffsets, 150);
+      resizeTimer = setTimeout(() => requestAnimationFrame(recomputeOffsets), 150);
     },
     { passive: true }
   );
-  updateNav();
+  requestAnimationFrame(() => {
+    recomputeOffsets();
+    updateNav();
+  });
 }
 
 export function initScrollReveal() {
