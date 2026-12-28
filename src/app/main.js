@@ -28,6 +28,7 @@ import { createPresenceTracker } from "./presence.js";
     region: activeRegion?.code || "ID",
     currency: activeRegion?.currency || "IDR",
     lang: activeLang || "id",
+    savedGamertag: savedPlayerGamertag || "",
     gamertag:
       (document.getElementById("modalGamertag")?.value || "").trim() ||
       savedPlayerGamertag ||
@@ -1449,6 +1450,7 @@ import { createPresenceTracker } from "./presence.js";
     if (checkoutGt) {
       checkoutGt.value = val;
     }
+    presenceTracker.report({}, { immediate: true });
     closeGamertagSetupModal();
   }
 
@@ -5356,6 +5358,7 @@ import { createPresenceTracker } from "./presence.js";
 
     const { gamertag, rawWa, normalizedWa, errorBox } = valid;
     const effectiveItemName = currentModalItem.name;
+    const defaultBuyerGamertag = (savedPlayerGamertag || "").trim();
 
     const saveCb = document.getElementById("modalSaveInfoCheckbox");
     const shouldSaveInfo = saveCb ? saveCb.checked : rememberCheckoutInfo;
@@ -5380,6 +5383,8 @@ import { createPresenceTracker } from "./presence.js";
       } catch {}
     }
 
+    const effectiveBuyerGamertag = defaultBuyerGamertag || (shouldSaveInfo ? gamertag : "");
+
     const btn = document.getElementById("createQrisOrderBtn");
     const originalText = btn.textContent;
     btn.disabled = true;
@@ -5395,6 +5400,8 @@ import { createPresenceTracker } from "./presence.js";
           currency: activeRegion.currency || "IDR",
           contact: normalizedWa || undefined,
           voucherCode: appliedVoucher ? appliedVoucher.code : undefined,
+          visitorId: presenceTracker.getVisitorId(),
+          buyerGamertag: effectiveBuyerGamertag || undefined,
         }),
         signal: AbortSignal.timeout(15000),
       });

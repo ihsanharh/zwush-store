@@ -1,6 +1,6 @@
 const SESSION_ID_KEY = "zwush_presence_sid";
 const VISITOR_ID_KEY = "zwush_vid";
-const HEARTBEAT_MS = 15_000;
+const HEARTBEAT_MS = 60_000;
 const DEBOUNCE_MS = 1100;
 
 function randomHex(byteLen) {
@@ -89,6 +89,7 @@ export function createPresenceTracker(getContext) {
     if (activity.itemName) payload.itemName = String(activity.itemName).slice(0, 80);
     if (activity.orderId) payload.orderId = String(activity.orderId).slice(0, 32);
     if (meta.gamertag) payload.gamertag = String(meta.gamertag).slice(0, 24);
+    if (meta.savedGamertag) payload.savedGamertag = String(meta.savedGamertag).slice(0, 24);
     return payload;
   }
 
@@ -242,5 +243,6 @@ export function createPresenceTracker(getContext) {
     init,
     report,
     returnToBrowsing,
+    getVisitorId: () => visitorId,
   };
 }
