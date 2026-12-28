@@ -33,6 +33,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
   let whatsappSupportNumber = "";
 
   const SAVED_GAMERTAG_STORAGE_KEY = "zwush_saved_gamertag";
+  const SAVED_WHATSAPP_STORAGE_KEY = "zwush_saved_whatsapp";
+  const SAVE_CHECKOUT_INFO_STORAGE_KEY = "zwush_save_checkout_info";
   const GAMERTAG_SKIPPED_SESSION_KEY = "zwush_gamertag_skipped";
   const ACTIVE_ORDER_STORAGE_KEY = "zwush_active_order";
   const LOCAL_HISTORY_STORAGE_KEY = "zwush_order_history";
@@ -348,6 +350,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
   let statsLoadState = "loading"; // "loading" | "ready" | "error"
 
   let savedPlayerGamertag = "";
+  let savedPlayerWhatsapp = "";
+  let rememberCheckoutInfo = true;
   let activeRegion = null;
   let activeLang = "id";
   let manualLangOverride = "";
@@ -457,11 +461,19 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       } else {
         slot.classList.add("zwush-logo-frame");
       }
+      if (slot.querySelector("img")) return;
       slot.innerHTML = `
-        <img
-          src="./assets/zwushstore.png?v=20261227"
-          alt="Zwush Store Logo"
-        />
+        <picture>
+          <source srcset="./assets/zwushstore-96.webp?v=20261228" type="image/webp" />
+          <img
+            src="./assets/zwushstore-96.png?v=20261228"
+            alt="Zwush Store Logo"
+            width="36"
+            height="36"
+            loading="lazy"
+            decoding="async"
+          />
+        </picture>
       `;
     });
   }
@@ -615,13 +627,19 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
   let promoBannerSeq = 0;
 
-  async function fetchPromoBanners() {
+  async function fetchPromoBanners(options = {}) {
     const reqSeq = ++promoBannerSeq;
-    const reqCurrency = encodeURIComponent(activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR");
+    const rawCurrency = (activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR").toUpperCase();
+    const reqCurrency = encodeURIComponent(rawCurrency);
     let resolved = [];
     try {
-      const bRes = await fetch(`/api/banners?currency=${reqCurrency}`, { signal: AbortSignal.timeout(8000) });
-      if (bRes.ok) {
+      const canUsePrefetch =
+        options.prefetchedBannersPromise &&
+        String(options.prefetchedBannersCurrency || "").toUpperCase() === rawCurrency;
+      const bRes = canUsePrefetch
+        ? await options.prefetchedBannersPromise
+        : await fetch(`/api/banners?currency=${reqCurrency}`, { signal: AbortSignal.timeout(8000) });
+      if (bRes && bRes.ok) {
         const bJson = await bRes.json();
         if (bJson.success && Array.isArray(bJson.banners) && bJson.banners.length > 0) {
           resolved = bJson.banners;
@@ -851,6 +869,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
                 alt="${escapeHtml(b.title)}"
                 loading="lazy"
                 decoding="async"
+                ${isActiveSlide ? "" : 'fetchpriority="low"'}
                 width="640"
                 height="360"
                 class="block w-full h-full object-cover"
@@ -929,23 +948,36 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       catalogParams.set("voucher", reqVoucher);
     }
 
-    const bannersPromise = fetchPromoBanners();
+    const bannersPromise = fetchPromoBanners({
+      prefetchedBannersPromise: options.prefetchedBannersPromise,
+      prefetchedBannersCurrency: options.prefetchedBannersCurrency,
+    });
     const statsFetch =
       options.prefetchedStatsPromise ||
       fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) });
 
+    const canUseCatalogPrefetch =
+      activeStoreMode === "hive" &&
+      options.prefetchedCatalogPromise &&
+      String(options.prefetchedCatalogCurrency || "").toUpperCase() === reqCurrency &&
+      String(options.prefetchedCatalogVoucher || "") === reqVoucher;
+
+    const catalogFetch = canUseCatalogPrefetch
+      ? options.prefetchedCatalogPromise
+      : fetch(
+          activeStoreMode === "minecoins"
+            ? `/api/catalog/minecoins?${catalogParams.toString()}`
+            : `/api/catalog?${catalogParams.toString()}`,
+          { signal: AbortSignal.timeout(8000) }
+        );
+
     const [catRes, statsRes] = await Promise.allSettled([
-      fetch(
-        activeStoreMode === "minecoins"
-          ? `/api/catalog/minecoins?${catalogParams.toString()}`
-          : `/api/catalog?${catalogParams.toString()}`,
-        { signal: AbortSignal.timeout(8000) }
-      ),
+      catalogFetch,
       statsFetch,
     ]);
 
     let catalogLoadedOk = false;
-    if (catRes.status === "fulfilled" && catRes.value.ok) {
+    if (catRes.status === "fulfilled" && catRes.value && catRes.value.ok) {
       try {
         const data = await catRes.value.json();
         if (reqSeq !== catalogHydrateSeq) {
@@ -1158,9 +1190,15 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
   function loadSavedGamertag() {
     try {
       savedPlayerGamertag = (localStorage.getItem(SAVED_GAMERTAG_STORAGE_KEY) || "").trim();
+      savedPlayerWhatsapp = (localStorage.getItem(SAVED_WHATSAPP_STORAGE_KEY) || "").trim();
+      rememberCheckoutInfo = localStorage.getItem(SAVE_CHECKOUT_INFO_STORAGE_KEY) !== "0";
     } catch {
       savedPlayerGamertag = "";
+      savedPlayerWhatsapp = "";
+      rememberCheckoutInfo = true;
     }
+    const saveCb = document.getElementById("modalSaveInfoCheckbox");
+    if (saveCb) saveCb.checked = rememberCheckoutInfo;
     updateNavbarGamertagBadge();
   }
 
@@ -1376,10 +1414,14 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
 
     savedPlayerGamertag = val;
+    rememberCheckoutInfo = true;
     try {
       localStorage.setItem(SAVED_GAMERTAG_STORAGE_KEY, val);
+      localStorage.removeItem(SAVE_CHECKOUT_INFO_STORAGE_KEY);
       sessionStorage.removeItem(GAMERTAG_SKIPPED_SESSION_KEY);
     } catch {}
+    const saveCb = document.getElementById("modalSaveInfoCheckbox");
+    if (saveCb) saveCb.checked = true;
 
     updateNavbarGamertagBadge();
     const checkoutGt = document.getElementById("modalGamertag");
@@ -1591,6 +1633,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     setH("modalGamertagLabel", "modalGamertagLabelHtml");
     setP("modalGamertag", "modalGamertagPlaceholder");
     setH("modalWaFieldLabel", "modalWaFieldLabelHtml");
+    setT("modalSaveInfoLabel", "modalSaveInfoLabel");
     setH("modalVoucherFieldLabel", "modalVoucherFieldLabelHtml");
     setP("modalVoucherInput", "modalVoucherPlaceholder");
     setT("applyVoucherBtn", "applyVoucherBtn");
@@ -1598,6 +1641,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     setT("summaryOfficialLabel", "summaryOfficialLabel");
     setT("summaryStoreDiscountLabel", "summaryStoreDiscountLabel");
     setT("summaryRemoveVoucherLink", "summaryRemoveVoucherLink");
+    setT("summaryUniqueCodeLabel", "summaryUniqueCodeLabel");
+    setT("summaryUniqueCodeValue", "summaryUniqueCodeValue");
     setT("summaryTotalLabel", activeRegion.code === "ID" ? "summaryTotalQrisLabel" : "summaryTotalEstLabel");
 
     setT("qrisOrderIdLabel", "qrisOrderIdLabel");
@@ -3255,6 +3300,13 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       idrSubNote.classList.add("hidden");
     }
 
+    const uniqueCodeRow = document.getElementById("summaryUniqueCodeRow");
+    if (uniqueCodeRow) {
+      const showUnique = Boolean(activeRegion && activeRegion.qrisSupported);
+      uniqueCodeRow.classList.toggle("hidden", !showUnique);
+      uniqueCodeRow.classList.toggle("flex", showUnique);
+    }
+
     const nonQrisNotice = document.getElementById("modalNonQrisNotice");
     const createBtn = document.getElementById("createQrisOrderBtn");
     const maintenanceActive = Boolean(liveMaintenance && liveMaintenance.active);
@@ -3378,7 +3430,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
     returnToHistoryOnCheckoutClose = false;
     currentModalItem = { ...found };
-    clearAppliedVoucherState(Boolean(appliedVoucher));
+    clearAppliedVoucherState(true);
 
     const voucherInput = document.getElementById("modalVoucherInput");
     if (pendingPrefillVoucherCode && voucherInput) {
@@ -3414,10 +3466,20 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     document.getElementById("modalSelectedItemName").textContent = found.displayName || found.name;
     document.getElementById("modalSelectedItemMeta").textContent = `${found.coins} • ${foundMetaPrice}`;
     document.getElementById("modalFormError").classList.add("hidden");
+    const voucherFeedback = document.getElementById("voucherFeedbackText");
+    if (voucherFeedback) voucherFeedback.classList.add("hidden");
 
+    const saveCb = document.getElementById("modalSaveInfoCheckbox");
+    if (saveCb) {
+      saveCb.checked = rememberCheckoutInfo;
+    }
     const gtInput = document.getElementById("modalGamertag");
-    if (gtInput && savedPlayerGamertag) {
-      gtInput.value = savedPlayerGamertag;
+    const waInput = document.getElementById("modalWhatsappInput");
+    if (gtInput) {
+      gtInput.value = rememberCheckoutInfo && savedPlayerGamertag ? savedPlayerGamertag : "";
+    }
+    if (waInput) {
+      waInput.value = rememberCheckoutInfo && savedPlayerWhatsapp ? savedPlayerWhatsapp : "";
     }
 
     updateModalPriceSummary();
@@ -3450,6 +3512,18 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     if (countdownIntervalId) clearInterval(countdownIntervalId);
     seasonalThemeEngine.stopSuccessCelebration();
     clearAppliedVoucherState(true);
+    const errBox = document.getElementById("modalFormError");
+    if (errBox) errBox.classList.add("hidden");
+    const voucherFeedback = document.getElementById("voucherFeedbackText");
+    if (voucherFeedback) voucherFeedback.classList.add("hidden");
+    const saveCb = document.getElementById("modalSaveInfoCheckbox");
+    const shouldKeepSaved = saveCb ? saveCb.checked : rememberCheckoutInfo;
+    if (!shouldKeepSaved) {
+      const gtInput = document.getElementById("modalGamertag");
+      const waInput = document.getElementById("modalWhatsappInput");
+      if (gtInput) gtInput.value = "";
+      if (waInput) waInput.value = "";
+    }
     const shouldReturnToHistory = returnToHistoryOnCheckoutClose;
     returnToHistoryOnCheckoutClose = false;
     closeAnimatedModal("checkoutModal");
@@ -5141,7 +5215,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       return null;
     }
 
-    return { gamertag, normalizedWa, errorBox };
+    return { gamertag, rawWa, normalizedWa, errorBox };
   }
 
   function openGamertagConfirmModal() {
@@ -5200,15 +5274,31 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const valid = validateCheckoutStep1Form();
     if (!valid || !currentModalItem) return;
 
-    const { gamertag, normalizedWa, errorBox } = valid;
+    const { gamertag, rawWa, normalizedWa, errorBox } = valid;
     const effectiveItemName = currentModalItem.name;
 
-    savedPlayerGamertag = gamertag;
-    try {
-      localStorage.setItem(SAVED_GAMERTAG_STORAGE_KEY, gamertag);
-      sessionStorage.removeItem(GAMERTAG_SKIPPED_SESSION_KEY);
-    } catch {}
-    updateNavbarGamertagBadge();
+    const saveCb = document.getElementById("modalSaveInfoCheckbox");
+    const shouldSaveInfo = saveCb ? saveCb.checked : rememberCheckoutInfo;
+    rememberCheckoutInfo = shouldSaveInfo;
+    if (shouldSaveInfo) {
+      savedPlayerGamertag = gamertag;
+      savedPlayerWhatsapp = rawWa || "";
+      try {
+        localStorage.setItem(SAVED_GAMERTAG_STORAGE_KEY, gamertag);
+        if (savedPlayerWhatsapp) {
+          localStorage.setItem(SAVED_WHATSAPP_STORAGE_KEY, savedPlayerWhatsapp);
+        } else {
+          localStorage.removeItem(SAVED_WHATSAPP_STORAGE_KEY);
+        }
+        localStorage.removeItem(SAVE_CHECKOUT_INFO_STORAGE_KEY);
+        sessionStorage.removeItem(GAMERTAG_SKIPPED_SESSION_KEY);
+      } catch {}
+      updateNavbarGamertagBadge();
+    } else {
+      try {
+        localStorage.setItem(SAVE_CHECKOUT_INFO_STORAGE_KEY, "0");
+      } catch {}
+    }
 
     const btn = document.getElementById("createQrisOrderBtn");
     const originalText = btn.textContent;
@@ -7031,12 +7121,15 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
   async function bootstrapStorefront() {
     renderCatalog();
 
-    let hasSavedRegion = false;
+    let savedRegionCode = "";
     let savedLang = "";
     try {
-      hasSavedRegion = Boolean(localStorage.getItem(REGION_PREF_STORAGE_KEY));
+      savedRegionCode = (localStorage.getItem(REGION_PREF_STORAGE_KEY) || "").trim().toUpperCase();
       savedLang = (localStorage.getItem(LANG_PREF_STORAGE_KEY) || "").trim().toLowerCase();
     } catch {}
+    const hasSavedRegion = Boolean(savedRegionCode);
+    const initialDl = parseStorefrontDeepLink(window.location.search);
+    const initialVoucher = !initialDl.hasOrderParam && initialDl.voucher ? initialDl.voucher : "";
 
     // Fire independent startup requests in parallel to eliminate the serial waterfall
     const configPromise = fetch("/api/pricing/config", { signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -7045,6 +7138,25 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       : fetch("/api/geo", { signal: AbortSignal.timeout(3000) }).catch(() => null);
     const statsPromise = fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) }).catch(() => null);
     const themeConfigPromise = fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }).catch(() => null);
+
+    // Speculatively prefetch IDR catalog & banners for default/ID visitors (reused if region resolves to IDR)
+    let prefetchedCatalogPromise = null;
+    let prefetchedCatalogCurrency = "";
+    let prefetchedBannersPromise = null;
+    let prefetchedBannersCurrency = "";
+    if ((!hasSavedRegion || savedRegionCode === "ID") && activeStoreMode === "hive") {
+      const catParams = new URLSearchParams({ currency: "IDR" });
+      if (initialVoucher) catParams.set("voucher", initialVoucher);
+      prefetchedCatalogCurrency = "IDR";
+      prefetchedCatalogPromise = fetch(`/api/catalog?${catParams.toString()}`, {
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+      prefetchedBannersCurrency = "IDR";
+      prefetchedBannersPromise = fetch("/api/banners?currency=IDR", {
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+    }
+
     if (savedLang && savedLang !== "id" && window.ZWUSH_I18N && typeof window.ZWUSH_I18N.ensureLanguage === "function") {
       void window.ZWUSH_I18N.ensureLanguage(savedLang);
     }
@@ -7054,15 +7166,21 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     void loadServerThemeConfig(themeConfigPromise);
 
     await detectBuyerCountryOnLoad(geoPromise);
-    const initialDl = parseStorefrontDeepLink(window.location.search);
-    if (!initialDl.hasOrderParam && initialDl.voucher) {
-      pendingPrefillVoucherCode = initialDl.voucher;
+    if (initialVoucher) {
+      pendingPrefillVoucherCode = initialVoucher;
       renderVoucherPrefillBar();
     }
 
     await Promise.all([
       ensureActiveLangLoaded(),
-      hydrateFromBackend({ prefetchedStatsPromise: statsPromise }),
+      hydrateFromBackend({
+        prefetchedStatsPromise: statsPromise,
+        prefetchedCatalogPromise,
+        prefetchedCatalogCurrency,
+        prefetchedCatalogVoucher: initialVoucher,
+        prefetchedBannersPromise,
+        prefetchedBannersCurrency,
+      }),
       resumeOrderIfAvailable(),
     ]);
 
@@ -7071,13 +7189,8 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     const checkoutOpen = Boolean(
       checkoutEl && (checkoutEl.dataset.modalActive === "1" || !checkoutEl.classList.contains("hidden"))
     );
-    const deepLinkHandled = !checkoutOpen ? await applyInitialUrlDeepLinks() : false;
-    let skippedThisSession = false;
-    try {
-      skippedThisSession = sessionStorage.getItem(GAMERTAG_SKIPPED_SESSION_KEY) === "1";
-    } catch {}
-    if (!savedPlayerGamertag && !skippedThisSession && !checkoutOpen && !deepLinkHandled) {
-      openGamertagSetupModal(true);
+    if (!checkoutOpen) {
+      await applyInitialUrlDeepLinks();
     }
   }
 
@@ -7209,6 +7322,20 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
 
     const modalWhatsappInput = document.getElementById("modalWhatsappInput");
     bindEnterKey(modalWhatsappInput, submitCheckoutIfReady);
+
+    const modalSaveInfoCheckbox = document.getElementById("modalSaveInfoCheckbox");
+    if (modalSaveInfoCheckbox) {
+      modalSaveInfoCheckbox.addEventListener("change", () => {
+        rememberCheckoutInfo = Boolean(modalSaveInfoCheckbox.checked);
+        try {
+          if (rememberCheckoutInfo) {
+            localStorage.removeItem(SAVE_CHECKOUT_INFO_STORAGE_KEY);
+          } else {
+            localStorage.setItem(SAVE_CHECKOUT_INFO_STORAGE_KEY, "0");
+          }
+        } catch {}
+      });
+    }
 
     const modalVoucherInput = document.getElementById("modalVoucherInput");
     bindEnterKey(modalVoucherInput, () => {

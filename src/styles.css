@@ -2459,5 +2459,20 @@ html[data-perf="low"] .zwush-voucher-pop {
   }
 }
 
+/* Below-the-fold rendering optimization (skip layout/paint until near viewport) */
+.zwush-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+/* Light-mode tint for checkout save checkbox */
+html[data-theme="light"] #modalSaveInfoCheckbox {
+  background-color: #FFFFFF;
+  border-color: #CBD5E1;
+}
+html[data-theme="light"] #modalSaveInfoLabel {
+  color: #475569;
+}
+
 
 

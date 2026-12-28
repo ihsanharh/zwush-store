@@ -107,10 +107,8 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./tailwind.min.css?v=20261227i" />
   <script>
     (function () {
       try {
@@ -131,7 +129,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261227g" />
+  <link rel="stylesheet" href="./app.min.css?v=20261228a" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
   <canvas id="zwushSeasonalCanvas" aria-hidden="true"></canvas>
@@ -152,7 +150,12 @@
       <div id="zwushNavInnerDecor" class="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden z-0" aria-hidden="true"></div>
       <!-- Brand (Frameless Logo + Title) -->
       <a href="#top" class="relative z-10 flex items-center gap-2.5 group min-w-0 shrink">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 shrink-0" data-logo-slot data-logo-frameless></div>
+        <div class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 zwush-logo-frameless" data-logo-slot data-logo-frameless>
+          <picture>
+            <source srcset="./assets/zwushstore-96.webp?v=20261228" type="image/webp" />
+            <img src="./assets/zwushstore-96.png?v=20261228" alt="Zwush Store Logo" width="36" height="36" decoding="async" />
+          </picture>
+        </div>
         <span class="font-extrabold text-[15px] sm:text-base tracking-tight text-white truncate">Zwush Store</span>
       </a>
 
@@ -498,7 +501,7 @@
   <!-- ===================================================================== -->
   <!-- 3. CARA PESAN                                                         -->
   <!-- ===================================================================== -->
-  <section id="cara-pesan" data-reveal class="py-8 px-4 sm:px-6">
+  <section id="cara-pesan" data-reveal class="zwush-cv-auto py-8 px-4 sm:px-6">
     <div class="max-w-6xl mx-auto space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
@@ -539,7 +542,7 @@
   <!-- ===================================================================== -->
   <!-- 4. TABEL PERBANDINGAN HARGA                                           -->
   <!-- ===================================================================== -->
-  <section id="perbandingan" data-reveal class="py-8 px-4 sm:px-6">
+  <section id="perbandingan" data-reveal class="zwush-cv-auto py-8 px-4 sm:px-6">
     <div class="max-w-6xl mx-auto">
       <div class="rounded-3xl bg-[#0C1A35]/90 border border-[#15284D] p-5 sm:p-8 space-y-6">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -653,7 +656,7 @@
   <!-- ===================================================================== -->
   <!-- 5. KATALOG LENGKAP                                                    -->
   <!-- ===================================================================== -->
-  <section id="katalog" data-reveal class="py-10 px-4 sm:px-6">
+  <section id="katalog" data-reveal class="zwush-cv-auto py-10 px-4 sm:px-6">
     <div class="max-w-6xl mx-auto space-y-6">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -773,10 +776,15 @@
   <!-- ===================================================================== -->
   <!-- 6. FOOTER                                                             -->
   <!-- ===================================================================== -->
-  <footer data-reveal class="mt-14 border-t border-[#15284D] bg-[#061638]/90 py-8 px-4 sm:px-6 text-xs text-slate-400">
+  <footer data-reveal class="zwush-cv-auto mt-14 border-t border-[#15284D] bg-[#061638]/90 py-8 px-4 sm:px-6 text-xs text-slate-400">
     <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl overflow-hidden border border-[#254B8C] shrink-0" data-logo-slot></div>
+        <div class="w-9 h-9 rounded-xl overflow-hidden border border-[#254B8C] shrink-0 zwush-logo-frame" data-logo-slot>
+          <picture>
+            <source srcset="./assets/zwushstore-96.webp?v=20261228" type="image/webp" />
+            <img src="./assets/zwushstore-96.png?v=20261228" alt="Zwush Store Logo" width="36" height="36" loading="lazy" decoding="async" />
+          </picture>
+        </div>
         <div>
           <div class="font-extrabold text-white text-sm">Zwush Store</div>
           <div id="footerTagline" class="text-[11px] text-slate-400">Layanan In-Game Gifting The Hive Minecraft Bedrock 24/7. Bukan afiliasi resmi Mojang Studios atau The Hive Games Ltd.</div>
@@ -864,6 +872,17 @@
             placeholder="0812xxxxxxxx"
             class="w-full px-3.5 py-2.5 rounded-xl bg-[#050D1E] border border-[#15284D] focus:border-[#2D8CFF] focus:outline-none font-mono text-xs sm:text-sm text-white placeholder-slate-500"
           />
+          <label for="modalSaveInfoCheckbox" class="mt-2.5 flex items-start gap-2 cursor-pointer select-none">
+            <input
+              id="modalSaveInfoCheckbox"
+              type="checkbox"
+              checked
+              class="mt-0.5 w-4 h-4 rounded border-[#254B8C] bg-[#050D1E] accent-[#16A34A] cursor-pointer shrink-0"
+            />
+            <span id="modalSaveInfoLabel" class="text-[11px] leading-snug text-slate-300">
+              Simpan Gamertag &amp; No. WhatsApp di perangkat ini untuk order berikutnya
+            </span>
+          </label>
         </div>
 
         <div>
@@ -928,6 +947,10 @@
               <button id="summaryRemoveVoucherLink" type="button" onclick="removeVoucherCode()" class="text-[10px] text-red-300 hover:underline">(Hapus)</button>
             </span>
             <span id="summaryDiscountValue" class="font-mono font-bold">-</span>
+          </div>
+          <div id="summaryUniqueCodeRow" class="flex justify-between text-slate-400">
+            <span id="summaryUniqueCodeLabel">Kode Unik QRIS</span>
+            <span id="summaryUniqueCodeValue" class="font-mono text-slate-300">+Rp 100–999 (otomatis)</span>
           </div>
           <div class="pt-2 border-t border-[#15284D] flex items-center justify-between">
             <span id="summaryTotalLabel" class="font-bold text-white">Total Bayar QRIS</span>
@@ -1757,7 +1780,7 @@
     </div>
   </div>
 
-  <script defer src="./i18n.js?v=20261227d"></script>
-  <script defer src="./app.js?v=20261228a"></script>
+  <script defer src="./i18n.js?v=20261228a"></script>
+  <script defer src="./app.js?v=20261228b"></script>
 </body>
 </html>

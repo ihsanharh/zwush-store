@@ -295,6 +295,9 @@ export function createSeasonalThemeEngine() {
   let scrollResumeTimer = null;
   let resizeTimer = null;
   let initialized = false;
+  let canvasStarted = false;
+  let canvasDeferScheduled = false;
+  let lastParticleKind = "voxel";
 
   function applyPerfAttr() {
     document.documentElement.dataset.perf = perfTier;
@@ -542,9 +545,39 @@ export function createSeasonalThemeEngine() {
     const saleInnerEl = document.getElementById("zwushSaleInnerDecor");
     if (saleInnerEl) saleInnerEl.innerHTML = t.saleInner || "";
 
+    lastParticleKind = safe.particleKind || t.particleKind || "voxel";
+    if (canvasStarted) {
+      resizeCanvas();
+      seedParticles(lastParticleKind);
+      startLoop();
+    } else {
+      scheduleCanvasStart();
+    }
+  }
+
+  function bootCanvasEffects() {
+    if (canvasStarted) return;
+    canvasStarted = true;
     resizeCanvas();
-    seedParticles(safe.particleKind || t.particleKind || "voxel");
+    seedParticles(lastParticleKind);
     startLoop();
+  }
+
+  function scheduleCanvasStart() {
+    if (canvasStarted || canvasDeferScheduled) return;
+    canvasDeferScheduled = true;
+    const trigger = () => {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(() => bootCanvasEffects(), { timeout: 1400 });
+      } else {
+        setTimeout(() => bootCanvasEffects(), 900);
+      }
+    };
+    if (document.readyState === "complete") {
+      setTimeout(trigger, 450);
+    } else {
+      window.addEventListener("load", () => setTimeout(trigger, 350), { once: true });
+    }
   }
 
   let celebrateRafId = null;
@@ -687,7 +720,7 @@ export function createSeasonalThemeEngine() {
           rafId = null;
         }
         stopSuccessCelebration();
-      } else if (fxEnabled) {
+      } else if (fxEnabled && canvasStarted) {
         startLoop();
       }
     });
@@ -708,11 +741,11 @@ export function createSeasonalThemeEngine() {
     window.addEventListener(
       "resize",
       () => {
+        if (!canvasStarted) return;
         if (resizeTimer) clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
           resizeCanvas();
-          const t = ZWUSH_EVENT_THEMES[currentEvent] || ZWUSH_EVENT_THEMES.default;
-          seedParticles(t.particleKind || "voxel");
+          seedParticles(lastParticleKind);
         }, 200);
       },
       { passive: true }

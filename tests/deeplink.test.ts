@@ -114,5 +114,21 @@ describe("zwush-web BFF proxy endpoints (lib/proxy.ts)", () => {
     expect(getApiCachePolicy("GET", "/api/catalog/minecoins").edgeCacheable).toBe(true);
     expect(getApiCachePolicy("GET", "/api/catalog/items/item_123/image").edgeHeader).toContain("s-maxage=600");
     expect(getApiCachePolicy("GET", "/api/catalog/minecoins/mc_456/image").edgeHeader).toContain("s-maxage=600");
+
+    const versionedItemImg = getApiCachePolicy(
+      "GET",
+      "/api/catalog/items/item_123/image",
+      new URLSearchParams("v=1735300000000")
+    );
+    expect(versionedItemImg.clientHeader).toContain("max-age=86400");
+    expect(versionedItemImg.edgeHeader).toContain("s-maxage=86400");
+
+    const versionedBannerImg = getApiCachePolicy(
+      "GET",
+      "/api/banners/banner_1/image",
+      new URLSearchParams("v=2026-12-28T00:00:00.000Z")
+    );
+    expect(versionedBannerImg.clientHeader).toContain("max-age=86400");
+    expect(versionedBannerImg.edgeHeader).toContain("s-maxage=86400");
   });
 });

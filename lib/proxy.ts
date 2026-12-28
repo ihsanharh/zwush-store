@@ -150,9 +150,14 @@ export function getApiCachePolicy(
         /^\/api\/banners\/[^/]+\/image$/.test(pathname) ||
         /^\/api\/catalog\/(items|minecoins)\/[^/]+\/image$/.test(pathname)
     ) {
+        const hasVersion = (searchParams?.get("v") || "").trim().length > 0;
         return {
-            clientHeader: "public, max-age=300, stale-while-revalidate=600",
-            edgeHeader: "public, s-maxage=600, stale-while-revalidate=600",
+            clientHeader: hasVersion
+                ? "public, max-age=86400, stale-while-revalidate=604800"
+                : "public, max-age=300, stale-while-revalidate=600",
+            edgeHeader: hasVersion
+                ? "public, s-maxage=86400, stale-while-revalidate=604800"
+                : "public, s-maxage=600, stale-while-revalidate=600",
             edgeCacheable: true,
         };
     }
