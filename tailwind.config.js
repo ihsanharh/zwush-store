@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
-    "./public/index.html",
+    "./src/index.html",
     "./src/**/*.{js,ts}",
     "./public/i18n/*.json",
   ],

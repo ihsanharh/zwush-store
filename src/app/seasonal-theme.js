@@ -265,7 +265,7 @@ export const ZWUSH_EVENT_THEMES = {
 const TIER_SPECS = {
   high: { scale: 1, fps: 36, richCount: 34, otherCount: 18 },
   mid: { scale: 0.75, fps: 24, richCount: 20, otherCount: 12 },
-  low: { scale: 0.5, fps: 18, richCount: 12, otherCount: 7 },
+  low: { scale: 0.4, fps: 15, richCount: 8, otherCount: 5 },
 };
 
 function detectInitialPerfTier() {
@@ -287,6 +287,7 @@ export function createSeasonalThemeEngine() {
   let perfTier = detectInitialPerfTier();
   let currentEvent = "default";
   let fxEnabled = true;
+  let autoDisabledByJank = false;
   let particles = [];
   let rafId = null;
   let lastDrawTs = 0;
@@ -353,9 +354,20 @@ export function createSeasonalThemeEngine() {
   }
 
   function downgradeTierIfNeeded() {
-    if (perfTier === "high") perfTier = "mid";
-    else if (perfTier === "mid") perfTier = "low";
-    else return;
+    if (perfTier === "high") {
+      perfTier = "mid";
+    } else if (perfTier === "mid") {
+      perfTier = "low";
+    } else {
+      autoDisabledByJank = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      const c = getCanvasCtx();
+      if (c) c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
+      return;
+    }
     slowFrameStreak = 0;
     applyPerfAttr();
     resizeCanvas();
@@ -364,7 +376,7 @@ export function createSeasonalThemeEngine() {
   }
 
   function animate(ts) {
-    if (document.hidden || !fxEnabled) {
+    if (document.hidden || !fxEnabled || autoDisabledByJank) {
       rafId = null;
       return;
     }
@@ -385,9 +397,9 @@ export function createSeasonalThemeEngine() {
     const dt = ts - lastDrawTs;
     if (lastDrawTs && dt < minInterval) return;
 
-    if (lastDrawTs && dt > Math.max(65, minInterval * 2.2)) {
+    if (lastDrawTs && dt > Math.max(48, minInterval * 2.1)) {
       slowFrameStreak++;
-      if (slowFrameStreak >= 12) downgradeTierIfNeeded();
+      if (slowFrameStreak >= 10) downgradeTierIfNeeded();
     } else if (slowFrameStreak > 0) {
       slowFrameStreak--;
     }
@@ -479,7 +491,7 @@ export function createSeasonalThemeEngine() {
   function startLoop() {
     if (rafId) cancelAnimationFrame(rafId);
     lastDrawTs = 0;
-    if (fxEnabled && !document.hidden) {
+    if (fxEnabled && !document.hidden && !autoDisabledByJank) {
       rafId = requestAnimationFrame(animate);
     } else {
       const c = getCanvasCtx();

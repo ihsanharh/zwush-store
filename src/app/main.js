@@ -5386,29 +5386,6 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
   }
 
-  function purgeLegacyDemoOrders() {
-    const isLegacyFake = (o) => !o || o.is_demo || /^ZW-/i.test(o.order_id || "") || !o.access_token;
-    try {
-      const activeRaw = localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
-      if (activeRaw) {
-        const activeObj = JSON.parse(activeRaw);
-        if (isLegacyFake(activeObj)) {
-          localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
-        }
-      }
-      const histRaw = localStorage.getItem(LOCAL_HISTORY_STORAGE_KEY);
-      if (histRaw) {
-        const list = JSON.parse(histRaw);
-        if (Array.isArray(list)) {
-          const cleaned = list.filter(
-            (o) => o && !o.is_demo && !/^ZW-/i.test(o.order_id || "") && !o.read_only_preview && !(o.from_server && !o.access_token)
-          );
-          localStorage.setItem(LOCAL_HISTORY_STORAGE_KEY, JSON.stringify(cleaned));
-        }
-      }
-    } catch {}
-  }
-
   async function resumeOrderIfAvailable() {
     let targetOrder = null;
     try {
@@ -7238,7 +7215,6 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       toggleBundleExchangeOption: (arg) => toggleBundleExchangeOption(Number(arg)),
       loadMoreExchangeItems: () => loadMoreExchangeItems(),
     });
-    purgeLegacyDemoOrders();
     mountLogos();
     loadSavedGamertag();
     void bootstrapStorefront();
