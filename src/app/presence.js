@@ -1,6 +1,16 @@
 const SESSION_ID_KEY = "zwush_presence_sid";
+const VISITOR_ID_KEY = "zwush_vid";
 const HEARTBEAT_MS = 15_000;
 const DEBOUNCE_MS = 1100;
+
+function randomHex(byteLen) {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(byteLen);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return (Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/gi, "");
+}
 
 function getOrCreateSessionId() {
   try {
@@ -8,19 +18,25 @@ function getOrCreateSessionId() {
     if (existing && /^[A-Za-z0-9_-]{8,48}$/.test(existing)) {
       return existing;
     }
-    let rand = "";
-    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-      const bytes = new Uint8Array(8);
-      crypto.getRandomValues(bytes);
-      rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    } else {
-      rand = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    }
-    const sid = `zw_${rand.slice(0, 14)}`;
+    const sid = `zw_${randomHex(8).slice(0, 14)}`;
     sessionStorage.setItem(SESSION_ID_KEY, sid);
     return sid;
   } catch {
     return `zw_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  }
+}
+
+function getOrCreateVisitorId(fallbackId) {
+  try {
+    const existing = localStorage.getItem(VISITOR_ID_KEY);
+    if (existing && /^[A-Za-z0-9_-]{8,48}$/.test(existing)) {
+      return existing;
+    }
+    const vid = `v_${randomHex(8).slice(0, 14)}`;
+    localStorage.setItem(VISITOR_ID_KEY, vid);
+    return vid;
+  } catch {
+    return fallbackId;
   }
 }
 
@@ -36,6 +52,7 @@ function detectDeviceType() {
 
 export function createPresenceTracker(getContext) {
   const sessionId = getOrCreateSessionId();
+  const visitorId = getOrCreateVisitorId(sessionId);
   const device = detectDeviceType();
 
   let started = false;
@@ -57,6 +74,7 @@ export function createPresenceTracker(getContext) {
   function buildPayload() {
     const meta = typeof getContext === "function" ? getContext() || {} : {};
     const payload = {
+      visitorId,
       sessionId,
       stage: activity.stage || "browsing",
       section: activity.section || visibleSection || "hero",
