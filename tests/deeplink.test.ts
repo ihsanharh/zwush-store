@@ -132,5 +132,9 @@ describe("zwush-web BFF proxy endpoints (lib/proxy.ts)", () => {
     expect(versionedBannerImg.clientHeader).toContain("max-age=2592000");
     expect(versionedBannerImg.clientHeader).toContain("immutable");
     expect(versionedBannerImg.edgeHeader).toContain("s-maxage=2592000");
+
+    expect(isAllowedProxyRoute("POST", "/api/presence/ping")).toBe(true);
+    expect(isAllowedProxyRoute("GET", "/api/presence/ping")).toBe(false);
+    expect(getApiCachePolicy("POST", "/api/presence/ping").clientHeader).toBe("no-store");
   });
 });

@@ -33,10 +33,13 @@ export const onRequest = async (context: RequestContext): Promise<Response> => {
             ? (caches as unknown as { default: Cache }).default
             : null;
 
+    const cfCountry = (request as Request & { cf?: { country?: string } }).cf?.country || null;
+
     return proxyApiRequest({
         request,
         baseUrl: env.CORE_API_URL || "",
         clientIp: request.headers.get("CF-Connecting-IP"),
+        clientCountry: cfCountry,
         edgeCache,
         waitUntil,
     });

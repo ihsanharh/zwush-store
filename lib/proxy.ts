@@ -85,6 +85,7 @@ export function isAllowedProxyRoute(method: string, pathname: string): boolean {
     if (method === "GET" && pathname === "/api/vouchers/status") return true;
     if (method === "POST" && pathname === "/api/vouchers/validate") return true;
     if (method === "POST" && pathname === "/api/orders") return true;
+    if (method === "POST" && pathname === "/api/presence/ping") return true;
 
     const bannerImageMatch = /^\/api\/banners\/([^/]+)\/image$/.exec(pathname);
     if (method === "GET" && bannerImageMatch) {
@@ -223,6 +224,7 @@ export interface ProxyRequestOptions {
     request: Request;
     baseUrl: string;
     clientIp?: string | null;
+    clientCountry?: string | null;
     edgeCache?: EdgeCacheLike | null;
     waitUntil?: (promise: Promise<unknown>) => void;
 }
@@ -291,6 +293,7 @@ export async function proxyApiRequest(options: ProxyRequestOptions): Promise<Res
     const orderToken = request.headers.get("X-Order-Token");
     if (orderToken) forwardHeaders.set("X-Order-Token", orderToken);
     if (options.clientIp) forwardHeaders.set("CF-Connecting-IP", options.clientIp);
+    if (options.clientCountry) forwardHeaders.set("CF-IPCountry", options.clientCountry);
 
     try {
         const upstreamRes = await fetch(`${baseUrl}${url.pathname}${url.search}`, {

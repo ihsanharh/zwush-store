@@ -17,11 +17,22 @@ import { createThemeController } from "./theme.js";
 import { initNavbarScrollAndSpy as initNavSpyModule, initScrollReveal } from "./nav.js";
 import { findCatalogItemByQuery, findPromoBannerIndex, parseStorefrontDeepLink } from "./deeplink.js";
 import { createSeasonalThemeEngine } from "./seasonal-theme.js";
+import { createPresenceTracker } from "./presence.js";
 
 (function () {
   "use strict";
 
   const seasonalThemeEngine = createSeasonalThemeEngine();
+  const presenceTracker = createPresenceTracker(() => ({
+    storeMode: activeStoreMode,
+    region: activeRegion?.code || "ID",
+    currency: activeRegion?.currency || "IDR",
+    lang: activeLang || "id",
+    gamertag:
+      (document.getElementById("modalGamertag")?.value || "").trim() ||
+      savedPlayerGamertag ||
+      "",
+  }));
 
   let storefrontConfig = null;
   let storefrontConfigState = "loading"; // "loading" | "ready" | "error"
@@ -316,6 +327,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       renderHiveSaleShowcase();
       renderCatalog();
       if (storefrontConfigState === "ready") void hydrateFromBackend();
+      presenceTracker.report({
+        stage: "browsing",
+        section: "catalog",
+        action: next === "minecoins" ? "viewing_minecoins" : "viewing_hive",
+        detail: next === "minecoins" ? "Minecoins" : "The Hive",
+      }, { immediate: true });
     }
     if (options.scrollTo) {
       const targetEl = document.getElementById(options.scrollTo);
@@ -2023,6 +2040,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     activeCatalogCategory = catId;
     currentCatalogPage = 1;
     renderCatalog();
+    presenceTracker.report({
+      stage: "browsing",
+      section: "catalog",
+      action: catId === "all" ? "viewing_catalog" : "filtering_category",
+      detail: catId === "all" ? "" : String(catId),
+    });
   }
 
   function clearCatalogSearch() {
@@ -3516,6 +3539,49 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     } else if (step !== 3) {
       seasonalThemeEngine.stopSuccessCelebration();
     }
+
+    const activeItemName =
+      (currentOrderData && currentOrderData.item_name) ||
+      (currentModalItem && (currentModalItem.displayName || currentModalItem.name)) ||
+      "";
+    const activeOrderId = (currentOrderData && currentOrderData.order_id) || "";
+    if (step === 1) {
+      presenceTracker.report(
+        {
+          stage: "checkout",
+          section: "checkout",
+          action: "opening_checkout",
+          itemName: activeItemName,
+          orderId: "",
+          detail: activeItemName,
+        },
+        { immediate: true }
+      );
+    } else if (step === 2) {
+      presenceTracker.report(
+        {
+          stage: "qris",
+          section: "qris",
+          action: "paying_qris",
+          itemName: activeItemName,
+          orderId: activeOrderId,
+          detail: activeOrderId ? `${activeOrderId} • ${activeItemName}` : activeItemName,
+        },
+        { immediate: true }
+      );
+    } else if (step === 3) {
+      presenceTracker.report(
+        {
+          stage: "done",
+          section: "done",
+          action: "order_completed",
+          itemName: activeItemName,
+          orderId: activeOrderId,
+          detail: activeOrderId ? `${activeOrderId} • ${activeItemName}` : activeItemName,
+        },
+        { immediate: true }
+      );
+    }
   }
 
   function closeCheckoutModal() {
@@ -3543,6 +3609,9 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       if (historyViewMode === "local") {
         void loadLocalDeviceHistory();
       }
+      presenceTracker.report({ stage: "history", section: "history", action: "viewing_history", detail: "", itemName: "", orderId: "" }, { immediate: true });
+    } else {
+      presenceTracker.returnToBrowsing();
     }
   }
 
@@ -6093,10 +6162,12 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     }
 
     setTimeout(() => document.getElementById("historyQueryInput").focus(), 80);
+    presenceTracker.report({ stage: "history", section: "history", action: "viewing_history", detail: "", itemName: "", orderId: "" }, { immediate: true });
   }
 
   function closeHistoryModal() {
     closeAnimatedModal("historyModal");
+    presenceTracker.returnToBrowsing();
   }
 
   // =========================================================================
@@ -7218,6 +7289,7 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
     mountLogos();
     loadSavedGamertag();
     void bootstrapStorefront();
+    presenceTracker.init();
     initNavbarScrollAndSpy();
     initScrollReveal();
     setInterval(rotateLiveFeed, 4500);
@@ -7262,7 +7334,14 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
         if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(() => {
           renderCatalog();
-        }, 140);
+          const q = catalogSearchQuery.trim();
+          presenceTracker.report({
+            stage: "browsing",
+            section: "catalog",
+            action: q ? "searching" : "viewing_catalog",
+            detail: q,
+          });
+        }, 120);
       });
       bindEnterKey(catalogSearch, () => {
         if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
