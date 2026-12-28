@@ -2604,10 +2604,15 @@ import { createSeasonalThemeEngine } from "./seasonal-theme.js";
       }
     }
     if (subtitleEl) {
-      subtitleEl.textContent =
-        maxEventPct > 0
-          ? tr("hiveSaleSubtitlePct", { pct: maxEventPct })
-          : tr("hiveSaleSubtitleGeneric");
+      const customSub = String(activeHiveSaleMeta?.showcaseSubtitle || "").trim();
+      if (customSub) {
+        subtitleEl.textContent = customSub.replace(/\{pct\}/gi, String(maxEventPct));
+      } else {
+        subtitleEl.textContent =
+          maxEventPct > 0
+            ? tr("hiveSaleSubtitlePct", { pct: maxEventPct })
+            : tr("hiveSaleSubtitleGeneric");
+      }
     }
     if (prevBtn) prevBtn.setAttribute("aria-label", tr("hiveSalePrevAria"));
     if (nextBtn) nextBtn.setAttribute("aria-label", tr("hiveSaleNextAria"));
