@@ -659,6 +659,9 @@ import { createPresenceTracker } from "./presence.js";
         : await fetch(`/api/banners?currency=${reqCurrency}`, { signal: AbortSignal.timeout(8000) });
       if (bRes && bRes.ok) {
         const bJson = await bRes.json();
+        if (bJson.serverTime) {
+          syncServerClockOffset(bJson.serverTime);
+        }
         if (bJson.success && Array.isArray(bJson.banners) && bJson.banners.length > 0) {
           resolved = bJson.banners;
         }
@@ -2935,6 +2938,7 @@ import { createPresenceTracker } from "./presence.js";
 
     section.classList.remove("hidden");
     bindHiveSaleShowcaseEvents();
+    ensureEventCountdownTicker();
     requestAnimationFrame(() => syncHiveSaleShowcaseNavState(false));
   }
 
