@@ -798,6 +798,100 @@ import { createPresenceTracker } from "./presence.js";
     }
   }
 
+  let serverClockOffsetMs = 0;
+  let eventCountdownTimerId = null;
+  let eventSaleExpiryRefreshQueued = false;
+
+  function syncServerClockOffset(serverTimeIso) {
+    if (!serverTimeIso) return;
+    const ms = Date.parse(serverTimeIso);
+    if (Number.isFinite(ms)) {
+      serverClockOffsetMs = ms - Date.now();
+    }
+  }
+
+  function formatCountdownRemaining(endsAtIso, kind) {
+    const endMs = Date.parse(endsAtIso);
+    if (!Number.isFinite(endMs)) return "";
+    const diffMs = endMs - (Date.now() + serverClockOffsetMs);
+    if (diffMs <= 0) {
+      if (kind === "SEASONAL") {
+        return tr("countdownEndingSoon");
+      }
+      return "";
+    }
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    const seconds = totalSec % 60;
+
+    if (days >= 1) {
+      if (typeof Intl !== "undefined" && typeof Intl.DurationFormat === "function") {
+        try {
+          const locale = getActiveLocale();
+          const fmt = new Intl.DurationFormat(locale, { style: "narrow" });
+          return fmt.format(hours > 0 ? { days, hours } : { days, minutes });
+        } catch {}
+      }
+      const dUnit = isIdLang() ? "h" : "d";
+      const hUnit = isIdLang() ? "j" : "h";
+      return hours > 0 ? `${days}${dUnit} ${hours}${hUnit}` : `${days}${dUnit} ${minutes}m`;
+    }
+
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  }
+
+  function syncEventCountdownNodes() {
+    const nodes = document.querySelectorAll("[data-countdown-ends]");
+    if (nodes.length === 0) {
+      if (eventCountdownTimerId) {
+        clearInterval(eventCountdownTimerId);
+        eventCountdownTimerId = null;
+      }
+      return;
+    }
+
+    let expiredSaleDetected = false;
+    nodes.forEach((node) => {
+      const endsAt = node.getAttribute("data-countdown-ends") || "";
+      const kind = node.getAttribute("data-countdown-kind") || "EVENT_SALE";
+      const prefix = node.getAttribute("data-countdown-prefix") || "";
+      const text = formatCountdownRemaining(endsAt, kind);
+      if (!text) {
+        if (kind === "EVENT_SALE") {
+          expiredSaleDetected = true;
+          node.classList.add("hidden");
+        }
+        return;
+      }
+      node.classList.remove("hidden");
+      const fullText = prefix && text !== tr("countdownEndingSoon") ? `${prefix} ${text}` : text;
+      if (node.textContent !== fullText) {
+        node.textContent = fullText;
+      }
+    });
+
+    if (expiredSaleDetected && !eventSaleExpiryRefreshQueued) {
+      eventSaleExpiryRefreshQueued = true;
+      setTimeout(() => {
+        eventSaleExpiryRefreshQueued = false;
+        void hydrateFromBackend();
+      }, 2500);
+    }
+  }
+
+  function ensureEventCountdownTicker() {
+    syncEventCountdownNodes();
+    if (eventCountdownTimerId) return;
+    if (document.querySelectorAll("[data-countdown-ends]").length === 0) return;
+    eventCountdownTimerId = setInterval(() => {
+      if (document.hidden) return;
+      syncEventCountdownNodes();
+    }, 1000);
+  }
+
   function renderPromoCarousel() {
     const section = document.getElementById("promoBannerSection");
     const track = document.getElementById("promoCarouselTrack");
@@ -882,6 +976,23 @@ import { createPresenceTracker } from "./presence.js";
             : tr("promoCtaItem");
         const ctaText = b.ctaLabel || defaultCta;
         const isActiveSlide = idx === activePromoIndex;
+        const bannerCountdown = b.countdown && b.countdown.endsAt ? b.countdown : null;
+        const bannerCountdownKind = bannerCountdown?.kind === "SEASONAL" ? "SEASONAL" : "EVENT_SALE";
+        const bannerCountdownText = bannerCountdown
+          ? formatCountdownRemaining(bannerCountdown.endsAt, bannerCountdownKind)
+          : "";
+        const bannerCountdownHtml =
+          bannerCountdown && bannerCountdownText
+            ? `<time datetime="${escapeHtml(bannerCountdown.endsAt)}" data-countdown-ends="${escapeHtml(bannerCountdown.endsAt)}" data-countdown-kind="${bannerCountdownKind}" data-countdown-prefix="⏱ ${escapeHtml(tr("countdownEndsPrefix"))}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                bannerCountdownKind === "SEASONAL"
+                  ? "bg-sky-500/15 border border-sky-400/40 text-sky-200"
+                  : "bg-amber-500/15 border border-amber-400/40 text-amber-200"
+              } font-mono text-[10px] font-extrabold leading-none">${
+                bannerCountdownText === tr("countdownEndingSoon")
+                  ? escapeHtml(bannerCountdownText)
+                  : `⏱ ${escapeHtml(tr("countdownEndsPrefix"))} ${escapeHtml(bannerCountdownText)}`
+              }</time>`
+            : "";
 
         return `
           <div class="zwush-promo-slide grid grid-cols-1 md:grid-cols-12 items-stretch${isActiveSlide ? " is-active" : ""}" aria-hidden="${isActiveSlide ? "false" : "true"}">
@@ -900,8 +1011,15 @@ import { createPresenceTracker } from "./presence.js";
             <div class="md:col-span-5 min-w-0 p-4 sm:p-6 flex flex-col justify-between gap-3 bg-[#0C1A35]">
               <div class="space-y-2 min-w-0">
                 ${
-                  b.badge
-                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#2D8CFF]/15 border border-[#2D8CFF]/35 font-mono text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">${escapeHtml(b.badge)}</span>`
+                  b.badge || bannerCountdownHtml
+                    ? `<div class="flex flex-wrap items-center gap-1.5">
+                        ${
+                          b.badge
+                            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#2D8CFF]/15 border border-[#2D8CFF]/35 font-mono text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">${escapeHtml(b.badge)}</span>`
+                            : ""
+                        }
+                        ${bannerCountdownHtml}
+                      </div>`
                     : ""
                 }
                 <h3 class="font-black text-lg sm:text-xl text-white leading-snug">${escapeHtml(b.title)}</h3>
@@ -933,6 +1051,7 @@ import { createPresenceTracker } from "./presence.js";
         `;
       })
       .join("");
+    ensureEventCountdownTicker();
 
     const multi = promoBanners.length > 1;
     if (prevBtn) prevBtn.classList.toggle("hidden", !multi);
@@ -1025,6 +1144,9 @@ import { createPresenceTracker } from "./presence.js";
           }
           renderVoucherPrefillBar();
 
+          if (data.serverTime) {
+            syncServerClockOffset(data.serverTime);
+          }
           catalogItems = data.items.map((item, idx) => {
             const num = `#${String(idx + 1).padStart(2, "0")}`;
             const name = item.name;
@@ -1051,6 +1173,8 @@ import { createPresenceTracker } from "./presence.js";
                   ? item.displayPrice
                   : null,
               pricing: serverPricing,
+              hiveEventEndsAt: item.hiveEventEndsAt || null,
+              seasonal: item.seasonal || null,
               coins: `${mcAmount.toLocaleString(getActiveLocale())} Minecoins`,
               soldCount,
               imageUrl: item.imageUrl || null,
@@ -2675,6 +2799,7 @@ import { createPresenceTracker } from "./presence.js";
     }, 0);
 
     const titleEl = document.getElementById("hiveSaleShowcaseTitle");
+    const countdownEl = document.getElementById("hiveSaleShowcaseCountdown");
     const subtitleEl = document.getElementById("hiveSaleShowcaseSubtitle");
     const prevBtn = document.getElementById("hiveSalePrevBtn");
     const nextBtn = document.getElementById("hiveSaleNextBtn");
@@ -2687,6 +2812,23 @@ import { createPresenceTracker } from "./presence.js";
         titleEl.textContent = `${eventName} -${maxEventPct}%`;
       } else {
         titleEl.textContent = eventName;
+      }
+    }
+    if (countdownEl) {
+      const saleEndsAt = activeHiveSaleMeta?.endsAt || sortedSaleItems[0]?.hiveEventEndsAt || null;
+      const cdText = saleEndsAt ? formatCountdownRemaining(saleEndsAt, "EVENT_SALE") : "";
+      if (saleEndsAt && cdText) {
+        countdownEl.setAttribute("datetime", saleEndsAt);
+        countdownEl.setAttribute("data-countdown-ends", saleEndsAt);
+        countdownEl.setAttribute("data-countdown-kind", "EVENT_SALE");
+        countdownEl.setAttribute("data-countdown-prefix", `⏱ ${tr("countdownEndsPrefix")}`);
+        countdownEl.textContent = `⏱ ${tr("countdownEndsPrefix")} ${cdText}`;
+        countdownEl.classList.remove("hidden");
+      } else {
+        countdownEl.removeAttribute("data-countdown-ends");
+        countdownEl.setAttribute("datetime", "");
+        countdownEl.textContent = "";
+        countdownEl.classList.add("hidden");
       }
     }
     if (subtitleEl) {
@@ -2994,9 +3136,32 @@ import { createPresenceTracker } from "./presence.js";
                     : ""
                 }
                 ${
-                  hasHiveEventSale
-                    ? `<div class="flex items-center min-w-0">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight" title="${escapeHtml(ip.hiveEventName || tr("hiveSaleDoubleBadge"))}">⚡ ${escapeHtml(tr("hiveSaleDoubleBadge"))}</span>
+                  hasHiveEventSale || item.seasonal
+                    ? `<div class="flex flex-wrap items-center gap-1 min-w-0">
+                        ${
+                          hasHiveEventSale
+                            ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight" title="${escapeHtml(ip.hiveEventName || tr("hiveSaleDoubleBadge"))}">⚡ ${escapeHtml(tr("hiveSaleDoubleBadge"))}</span>`
+                            : ""
+                        }
+                        ${
+                          hasHiveEventSale && item.hiveEventEndsAt && formatCountdownRemaining(item.hiveEventEndsAt, "EVENT_SALE")
+                            ? `<time datetime="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-ends="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-kind="EVENT_SALE" data-countdown-prefix="⏱" class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-400/30 font-mono text-[9px] font-bold text-amber-200 leading-tight">⏱ ${escapeHtml(formatCountdownRemaining(item.hiveEventEndsAt, "EVENT_SALE"))}</time>`
+                            : ""
+                        }
+                        ${
+                          item.seasonal
+                            ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-[9.5px] font-bold tracking-tight text-sky-200 leading-tight">❄️ ${escapeHtml(item.seasonal.label || "Seasonal")}</span>`
+                            : ""
+                        }
+                        ${
+                          item.seasonal && item.seasonal.endsAt
+                            ? `<time datetime="${escapeHtml(item.seasonal.endsAt)}" data-countdown-ends="${escapeHtml(item.seasonal.endsAt)}" data-countdown-kind="SEASONAL" data-countdown-prefix="⏱" class="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-400/30 font-mono text-[9px] font-bold text-sky-200 leading-tight">${
+                                formatCountdownRemaining(item.seasonal.endsAt, "SEASONAL") === tr("countdownEndingSoon")
+                                  ? escapeHtml(tr("countdownEndingSoon"))
+                                  : `⏱ ${escapeHtml(formatCountdownRemaining(item.seasonal.endsAt, "SEASONAL"))}`
+                              }</time>`
+                            : ""
+                        }
                       </div>`
                     : ""
                 }
@@ -3022,6 +3187,7 @@ import { createPresenceTracker } from "./presence.js";
         `;
       })
       .join("");
+    ensureEventCountdownTicker();
 
     if (paginationEl) {
       const endIdx = Math.min(startIdx + visibleItems.length, totalFiltered);
@@ -3247,6 +3413,51 @@ import { createPresenceTracker } from "./presence.js";
     const activeBanner = document.getElementById("activeVoucherBanner");
     const officialLabel = document.getElementById("summaryOfficialLabel");
     const officialValue = document.getElementById("summaryOfficialValue");
+    const modalCdBanner = document.getElementById("modalItemCountdownBanner");
+    const modalCdLabel = document.getElementById("modalItemCountdownLabel");
+    const modalCdTime = document.getElementById("modalItemCountdownTime");
+
+    if (modalCdBanner && modalCdLabel && modalCdTime) {
+      const seasonalMeta = currentModalItem.seasonal || null;
+      const saleEndsAt = hiveEventPct > 0 && hiveEventDiscount > 0 ? currentModalItem.hiveEventEndsAt || activeHiveSaleMeta?.endsAt || null : null;
+      if (seasonalMeta && seasonalMeta.endsAt) {
+        const cdText = formatCountdownRemaining(seasonalMeta.endsAt, "SEASONAL");
+        modalCdBanner.className = "px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-400/35 flex items-center justify-between gap-2 text-[11px]";
+        modalCdLabel.className = "font-bold text-sky-200 truncate";
+        modalCdLabel.textContent = `❄️ ${seasonalMeta.label || "Seasonal"} · ${tr("countdownModalSeasonal")}`;
+        modalCdTime.className = "font-mono font-extrabold text-sky-300 shrink-0";
+        modalCdTime.setAttribute("datetime", seasonalMeta.endsAt);
+        modalCdTime.setAttribute("data-countdown-ends", seasonalMeta.endsAt);
+        modalCdTime.setAttribute("data-countdown-kind", "SEASONAL");
+        modalCdTime.setAttribute("data-countdown-prefix", "⏱");
+        modalCdTime.textContent = cdText === tr("countdownEndingSoon") ? cdText : `⏱ ${cdText}`;
+        ensureEventCountdownTicker();
+      } else if (saleEndsAt && formatCountdownRemaining(saleEndsAt, "EVENT_SALE")) {
+        const cdText = formatCountdownRemaining(saleEndsAt, "EVENT_SALE");
+        modalCdBanner.className = "px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/35 flex items-center justify-between gap-2 text-[11px]";
+        modalCdLabel.className = "font-bold text-amber-200 truncate";
+        modalCdLabel.textContent = `⚡ ${tr("countdownModalSale")}`;
+        modalCdTime.className = "font-mono font-extrabold text-amber-300 shrink-0";
+        modalCdTime.setAttribute("datetime", saleEndsAt);
+        modalCdTime.setAttribute("data-countdown-ends", saleEndsAt);
+        modalCdTime.setAttribute("data-countdown-kind", "EVENT_SALE");
+        modalCdTime.setAttribute("data-countdown-prefix", "⏱");
+        modalCdTime.textContent = `⏱ ${cdText}`;
+        ensureEventCountdownTicker();
+      } else if (seasonalMeta) {
+        modalCdBanner.className = "px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-400/35 flex items-center justify-between gap-2 text-[11px]";
+        modalCdLabel.className = "font-bold text-sky-200 truncate";
+        modalCdLabel.textContent = `❄️ ${seasonalMeta.label || "Seasonal"} · ${tr("countdownModalSeasonalNoDate")}`;
+        modalCdTime.removeAttribute("data-countdown-ends");
+        modalCdTime.setAttribute("datetime", "");
+        modalCdTime.textContent = "";
+      } else {
+        modalCdBanner.classList.add("hidden");
+        modalCdTime.removeAttribute("data-countdown-ends");
+        modalCdTime.setAttribute("datetime", "");
+        modalCdTime.textContent = "";
+      }
+    }
     const hiveEventRow = document.getElementById("summaryHiveEventRow");
     const hiveEventLabel = document.getElementById("summaryHiveEventLabel");
     const hiveEventValue = document.getElementById("summaryHiveEventValue");
