@@ -22,6 +22,15 @@ export function parseStorefrontDeepLink(searchString) {
   const item = (params.get("item") || params.get("product") || "").trim();
   const featured = parseFlagOrValue(params, ["featured"]);
   const banner = parseFlagOrValue(params, ["banner", "promo"]);
+  const rawEvent = (params.get("event") || "").trim().toLowerCase();
+  const eventSale = Boolean(
+    parseFlagOrValue(params, ["sale", "event_sale", "diskon"]) ||
+      rawEvent === "sale" ||
+      rawEvent === "diskon" ||
+      rawEvent === "discount" ||
+      rawEvent === "1" ||
+      rawEvent === "true"
+  );
   const voucher = (params.get("voucher") || params.get("code") || params.get("promo_code") || "")
     .trim()
     .toUpperCase()
@@ -37,13 +46,14 @@ export function parseStorefrontDeepLink(searchString) {
     item,
     featured,
     banner,
+    eventSale,
     voucher,
     category,
     search,
     sort,
     openCheckout,
     hasOrderParam,
-    hasAnyDeepLink: Boolean(item || featured || banner || voucher || category || search || sort),
+    hasAnyDeepLink: Boolean(item || featured || banner || eventSale || voucher || category || search || sort),
   };
 }
 

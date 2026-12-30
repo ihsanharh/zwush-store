@@ -33,6 +33,18 @@ describe("zwush-web URL query deep-link helpers (src/app/deeplink.js)", () => {
 
     const orderLink = parseStorefrontDeepLink("?order=ORD-12345&item=Hive");
     expect(orderLink.hasOrderParam).toBe(true);
+
+    const eventSaleLink = parseStorefrontDeepLink("?event=sale&voucher=hemat10");
+    expect(eventSaleLink.eventSale).toBe(true);
+    expect(eventSaleLink.voucher).toBe("HEMAT10");
+    expect(eventSaleLink.hasAnyDeepLink).toBe(true);
+
+    const saleFlagLink = parseStorefrontDeepLink("?sale=1");
+    expect(saleFlagLink.eventSale).toBe(true);
+
+    const disabledSaleLink = parseStorefrontDeepLink("?sale=0");
+    expect(disabledSaleLink.eventSale).toBe(false);
+    expect(disabledSaleLink.hasAnyDeepLink).toBe(false);
   });
 
   it("matches catalog items by ID, exact name, catalog number, slug (+/plus), and shortest substring", () => {

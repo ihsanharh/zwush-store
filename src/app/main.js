@@ -390,9 +390,65 @@ import { createPresenceTracker } from "./presence.js";
   let catalogSortBy = "popular";
   const CATALOG_PAGE_SIZE = 12;
   let currentCatalogPage = 1;
+  const ACTIVE_VOUCHER_SESSION_KEY = "zwush_active_voucher";
   let pendingPrefillVoucherCode = "";
   let activeCatalogVoucher = null;
   let catalogHydrateSeq = 0;
+
+  function sanitizeVoucherCodeInput(rawCode) {
+    return String(rawCode || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "")
+      .slice(0, 32);
+  }
+
+  function loadSessionVoucherCode() {
+    try {
+      return sanitizeVoucherCodeInput(sessionStorage.getItem(ACTIVE_VOUCHER_SESSION_KEY) || "");
+    } catch {
+      return "";
+    }
+  }
+
+  function saveSessionVoucherCode(rawCode) {
+    const clean = sanitizeVoucherCodeInput(rawCode);
+    try {
+      if (clean) {
+        sessionStorage.setItem(ACTIVE_VOUCHER_SESSION_KEY, clean);
+      } else {
+        sessionStorage.removeItem(ACTIVE_VOUCHER_SESSION_KEY);
+      }
+    } catch {}
+  }
+
+  function formatPromoCtaInnerHtml(labelText) {
+    const clean = String(labelText || "").trim();
+    const hasTrailingSymbol = /[→↓↗✓]$/.test(clean);
+    return hasTrailingSymbol
+      ? `<span>${escapeHtml(clean)}</span>`
+      : `<span>${escapeHtml(clean)}</span><span aria-hidden="true">→</span>`;
+  }
+
+  function syncPromoBannerVoucherStates() {
+    const activeCode = sanitizeVoucherCodeInput(
+      (activeCatalogVoucher && activeCatalogVoucher.valid ? activeCatalogVoucher.code : "") ||
+        pendingPrefillVoucherCode
+    );
+    document.querySelectorAll(".zwush-promo-cta[data-voucher-code]").forEach((el) => {
+      const code = sanitizeVoucherCodeInput(el.getAttribute("data-voucher-code"));
+      const defaultCta = el.getAttribute("data-default-cta") || tr("promoCtaVoucher");
+      const isMatch = Boolean(code && activeCode && code === activeCode);
+      el.classList.toggle("is-voucher-active", isMatch);
+      const nextLabel = isMatch ? tr("promoCtaVoucherActive") : defaultCta;
+      el.innerHTML = formatPromoCtaInnerHtml(nextLabel);
+      if (el.tagName === "BUTTON") {
+        const titleAttr = el.getAttribute("data-banner-title") || "";
+        el.setAttribute("aria-label", titleAttr ? `${nextLabel} — ${titleAttr}` : nextLabel);
+        el.setAttribute("aria-pressed", isMatch ? "true" : "false");
+      }
+    });
+  }
   let spotlightItemId = "";
   let spotlightTimerId = null;
   let bannerSpotlightTimerId = null;
@@ -1028,13 +1084,17 @@ import { createPresenceTracker } from "./presence.js";
   function scrollToHiveSaleShowcase() {
     const showcaseSec = document.getElementById("hiveSaleShowcaseSection");
     const showcaseCard = document.getElementById("hiveSaleShowcaseCard");
-    const targetEl = showcaseSec && !showcaseSec.classList.contains("hidden")
-      ? showcaseSec
-      : document.getElementById("katalog");
+    const isShowcaseVisible = Boolean(showcaseSec && !showcaseSec.classList.contains("hidden"));
+    const targetEl = isShowcaseVisible ? showcaseSec : document.getElementById("katalog");
     if (targetEl) {
-      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (targetEl.id === "katalog") targetEl.classList.add("is-visible");
+      if (typeof scrollToElementWithHeaderOffset === "function") {
+        scrollToElementWithHeaderOffset(targetEl);
+      } else {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
-    if (showcaseCard && showcaseSec && !showcaseSec.classList.contains("hidden")) {
+    if (showcaseCard && isShowcaseVisible) {
       showcaseCard.classList.remove("zwush-banner-spotlight");
       void showcaseCard.offsetWidth;
       showcaseCard.classList.add("zwush-banner-spotlight");
@@ -1094,18 +1154,27 @@ import { createPresenceTracker } from "./presence.js";
     }
 
     if (actionType === "VOUCHER") {
-      setPrefilledVoucherCode(actionValue);
-      if (navigator.clipboard && actionValue) {
-        navigator.clipboard.writeText(actionValue.toUpperCase()).catch(() => {});
+      const cleanCode = sanitizeVoucherCodeInput(actionValue);
+      if (!cleanCode) return;
+      setPrefilledVoucherCode(cleanCode, { syncCatalog: true });
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(cleanCode).catch(() => {});
       }
-      const msgText = tr("promoVoucherReady", { code: actionValue.toUpperCase() });
+      const msgText = tr("promoVoucherReady", { code: cleanCode });
       document.querySelectorAll(".js-promo-voucher-toast").forEach((el) => {
-        if (!actionValue) return;
         el.textContent = msgText;
         el.classList.remove("hidden");
-        setTimeout(() => el.classList.add("hidden"), 3200);
+        setTimeout(() => el.classList.add("hidden"), 3500);
       });
-      document.getElementById("katalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const catalogEl = document.getElementById("katalog");
+      if (catalogEl) {
+        catalogEl.classList.add("is-visible");
+        if (typeof scrollToElementWithHeaderOffset === "function") {
+          scrollToElementWithHeaderOffset(catalogEl);
+        } else {
+          catalogEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
       return;
     }
 
@@ -1604,23 +1673,35 @@ import { createPresenceTracker } from "./presence.js";
 
       const showScrim = Boolean(titleText || priceRowHtml || hasAction);
       const isInitialActive = !isClone && realIdx === activePromoIndex;
-      const voucherToastHtml =
-        String(b.actionType || "").toUpperCase() === "VOUCHER"
-          ? `<div class="js-promo-voucher-toast zwush-peek-voucher-toast hidden"></div>`
-          : "";
+      const isVoucherAction = String(b.actionType || "").toUpperCase() === "VOUCHER";
+      const bannerVoucherCode = isVoucherAction ? sanitizeVoucherCodeInput(b.actionValue) : "";
+      const activeGlobalVoucherCode = sanitizeVoucherCodeInput(
+        (activeCatalogVoucher && activeCatalogVoucher.valid ? activeCatalogVoucher.code : "") ||
+          pendingPrefillVoucherCode
+      );
+      const isBannerVoucherActive = Boolean(
+        bannerVoucherCode && activeGlobalVoucherCode && bannerVoucherCode === activeGlobalVoucherCode
+      );
+      const displayCtaText = isBannerVoucherActive ? tr("promoCtaVoucherActive") : ctaText;
+      const voucherDataAttrs = bannerVoucherCode
+        ? ` data-voucher-code="${escapeHtml(bannerVoucherCode)}" data-default-cta="${escapeHtml(ctaText)}" data-banner-title="${escapeHtml(titleText)}"`
+        : "";
+      const voucherToastHtml = isVoucherAction
+        ? `<div class="js-promo-voucher-toast zwush-peek-voucher-toast hidden"></div>`
+        : "";
 
       const ctaHtml = hasAction
         ? isClone
-          ? `<span class="zwush-promo-cta" aria-hidden="true"><span>${escapeHtml(ctaText)}</span><span>→</span></span>`
+          ? `<span class="zwush-promo-cta${isBannerVoucherActive ? " is-voucher-active" : ""}"${voucherDataAttrs} aria-hidden="true">${formatPromoCtaInnerHtml(displayCtaText)}</span>`
           : `<button
               type="button"
               data-action="triggerPromoBannerAction"
-              data-arg="${realIdx}"
-              aria-label="${escapeHtml(ctaText)}${titleText ? ` — ${escapeHtml(titleText)}` : ""}"
-              class="zwush-promo-cta"
+              data-arg="${realIdx}"${voucherDataAttrs}
+              aria-label="${escapeHtml(displayCtaText)}${titleText ? ` — ${escapeHtml(titleText)}` : ""}"
+              ${isVoucherAction ? `aria-pressed="${isBannerVoucherActive ? "true" : "false"}"` : ""}
+              class="zwush-promo-cta${isBannerVoucherActive ? " is-voucher-active" : ""}"
             >
-              <span>${escapeHtml(ctaText)}</span>
-              <span aria-hidden="true">→</span>
+              ${formatPromoCtaInnerHtml(displayCtaText)}
             </button>`
         : "";
 
@@ -1770,14 +1851,17 @@ import { createPresenceTracker } from "./presence.js";
             if (data.voucher.valid) {
               activeCatalogVoucher = data.voucher;
               pendingPrefillVoucherCode = data.voucher.code || reqVoucher;
+              saveSessionVoucherCode(pendingPrefillVoucherCode);
             } else {
               activeCatalogVoucher = data.voucher;
               pendingPrefillVoucherCode = "";
+              saveSessionVoucherCode("");
             }
-          } else {
+          } else if (activeStoreMode === "hive") {
             activeCatalogVoucher = null;
           }
           renderVoucherPrefillBar();
+          syncPromoBannerVoucherStates();
 
           if (data.serverTime) {
             syncServerClockOffset(data.serverTime);
@@ -3169,20 +3253,18 @@ import { createPresenceTracker } from "./presence.js";
   }
 
   function setPrefilledVoucherCode(rawCode, options = {}) {
-    const clean = String(rawCode || "")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, "")
-      .slice(0, 32);
+    const clean = sanitizeVoucherCodeInput(rawCode);
     const prevCode = pendingPrefillVoucherCode;
     const hadActiveVoucher = Boolean(activeCatalogVoucher);
     const shouldSync = options.syncCatalog !== false;
 
     pendingPrefillVoucherCode = clean;
+    saveSessionVoucherCode(clean);
     if (!clean) {
       activeCatalogVoucher = null;
     }
     renderVoucherPrefillBar();
+    syncPromoBannerVoucherStates();
 
     const input = document.getElementById("modalVoucherInput");
     if (input && clean) {
@@ -3204,8 +3286,10 @@ import { createPresenceTracker } from "./presence.js";
     const hadCatalogVoucher = Boolean(pendingPrefillVoucherCode || activeCatalogVoucher);
     pendingPrefillVoucherCode = "";
     activeCatalogVoucher = null;
+    saveSessionVoucherCode("");
     clearVoucherUrlParams();
     renderVoucherPrefillBar();
+    syncPromoBannerVoucherStates();
     clearAppliedVoucherState(true);
     updateModalPriceSummary();
     if (hadCatalogVoucher && storefrontConfigState === "ready") {
@@ -3241,10 +3325,12 @@ import { createPresenceTracker } from "./presence.js";
     if (dl.voucher) {
       if (activeCatalogVoucher && activeCatalogVoucher.code === dl.voucher) {
         if (activeCatalogVoucher.valid) {
+          saveSessionVoucherCode(dl.voucher);
           const input = document.getElementById("modalVoucherInput");
           if (input) input.value = dl.voucher;
         }
         renderVoucherPrefillBar();
+        syncPromoBannerVoucherStates();
       } else {
         setPrefilledVoucherCode(dl.voucher, { syncCatalog: true });
       }
@@ -3270,6 +3356,18 @@ import { createPresenceTracker } from "./presence.js";
       if (clearBtn) clearBtn.classList.remove("hidden");
       renderCatalog();
       scrollElementIntoFocus(document.getElementById("katalog"));
+      return true;
+    }
+
+    if (dl.eventSale) {
+      if (activeStoreMode !== "hive") {
+        setStoreMode("hive");
+        setTimeout(() => scrollToHiveSaleShowcase(), 350);
+      } else if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => requestAnimationFrame(() => scrollToHiveSaleShowcase()));
+      } else {
+        scrollToHiveSaleShowcase();
+      }
       return true;
     }
 
@@ -8443,7 +8541,9 @@ import { createPresenceTracker } from "./presence.js";
     } catch {}
     const hasSavedRegion = Boolean(savedRegionCode);
     const initialDl = parseStorefrontDeepLink(window.location.search);
-    const initialVoucher = !initialDl.hasOrderParam && initialDl.voucher ? initialDl.voucher : "";
+    const initialVoucher = !initialDl.hasOrderParam
+      ? initialDl.voucher || loadSessionVoucherCode()
+      : "";
 
     // Fire independent startup requests in parallel to eliminate the serial waterfall
     const configPromise = fetch("/api/pricing/config", { signal: AbortSignal.timeout(8000) }).catch(() => null);
