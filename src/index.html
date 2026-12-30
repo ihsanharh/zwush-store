@@ -983,6 +983,29 @@
 
         <p id="modalFormError" class="hidden text-xs font-semibold text-red-400"></p>
 
+        <div id="activeOrderConflictBox" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2.5 text-left text-xs">
+          <div id="activeOrderConflictTitle" class="font-extrabold text-amber-300">Kamu masih punya pesanan aktif</div>
+          <p id="activeOrderConflictDesc" class="text-[11px] text-slate-200 leading-relaxed"></p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+            <button
+              id="activeOrderResumeBtn"
+              type="button"
+              onclick="resumeConflictActiveOrder()"
+              class="py-2 px-3 rounded-xl bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-xs transition-colors"
+            >
+              Lanjutkan QRIS Sebelumnya
+            </button>
+            <button
+              id="activeOrderReplaceBtn"
+              type="button"
+              onclick="replaceConflictActiveOrder()"
+              class="py-2 px-3 rounded-xl bg-[#050D1E] hover:bg-red-500/15 border border-red-400/40 text-red-200 font-bold text-xs transition-colors"
+            >
+              Batalkan & Ganti Item
+            </button>
+          </div>
+        </div>
+
         <div class="space-y-2 pt-1">
           <button
             id="createQrisOrderBtn"
@@ -1004,7 +1027,7 @@
           </div>
           <div id="qrisExpiryWrap" class="text-right">
             <span id="qrisExpiryLabel" class="text-[10px] text-slate-400 block">BATAS BAYAR</span>
-            <span id="qrisCountdown" class="font-mono font-bold text-amber-400">15:00</span>
+            <span id="qrisCountdown" class="font-mono font-bold text-amber-400">30:00</span>
           </div>
         </div>
 
@@ -1017,6 +1040,9 @@
           <div id="qrisImgLoading" class="text-xs font-mono text-slate-500">Memuat QRIS...</div>
           <img id="qrisImgTag" alt="QRIS Payment Code" class="hidden w-full h-full object-contain" />
         </div>
+        <p id="qrisSinglePayHint" class="text-[11px] text-amber-300/90 leading-snug px-2">
+          QRIS berlaku 30 menit. Jangan scan ulang setelah pembayaran berhasil.
+        </p>
 
         <!-- Paid & Gifting In Progress Card -->
         <div id="qrisPaidProgressCard" class="hidden p-4 sm:p-5 rounded-2xl bg-[#071631] border border-emerald-500/35 space-y-4 text-center shadow-lg">
@@ -1398,6 +1424,15 @@
           >
             <span id="qrisCancelledRefundWaText">Ajukan Refund via WhatsApp →</span>
           </a>
+          <p id="qrisExpiredCheckFeedback" class="hidden text-[11px] font-medium px-2 leading-relaxed"></p>
+          <button
+            id="qrisExpiredCheckBtn"
+            type="button"
+            onclick="checkExpiredOrderPayment()"
+            class="hidden w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-extrabold text-xs transition-colors"
+          >
+            Sudah terlanjur bayar? Cek Pembayaran
+          </button>
           <button
             type="button"
             onclick="finishAndResetModal(true)"

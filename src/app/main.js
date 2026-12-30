@@ -1670,6 +1670,10 @@ import { createPresenceTracker } from "./presence.js";
 
     setT("qrisOrderIdLabel", "qrisOrderIdLabel");
     setT("qrisExpiryLabel", "qrisExpiryLabel");
+    setT("qrisSinglePayHint", "qrisSinglePayHint");
+    setT("activeOrderConflictTitle", "activeOrderConflictTitle");
+    setT("activeOrderResumeBtn", "activeOrderResumeBtn");
+    setT("activeOrderReplaceBtn", "activeOrderReplaceBtn");
     setT("qrisTotalCaption", "qrisTotalCaption");
     setT("qrisTargetGtPrefix", "qrisTargetGtPrefix");
     setT("downloadQrisBtn", "downloadQrisBtn");
@@ -1725,6 +1729,7 @@ import { createPresenceTracker } from "./presence.js";
     setT("buyerCancelBackBtn", "buyerCancelBackBtn");
     setT("buyerCancelConfirmBtn", "buyerCancelConfirmBtn");
     setT("qrisExpiredTitle", "titleCancelled");
+    setT("qrisExpiredCheckBtn", "qrisExpiredCheckBtn");
     setT("qrisExpiredBackBtnText", "qrisExpiredBackBtnText");
     setT("qrisCancelledByLabel", "cancelledByLabel");
     setT("qrisCancelledReasonLabel", "cancelledReasonLabel");
@@ -3403,6 +3408,7 @@ import { createPresenceTracker } from "./presence.js";
   }
 
   function selectModalItem(itemId) {
+    hideActiveOrderConflictBox();
     const menu = document.getElementById("modalItemPickerMenu");
     if (menu) menu.classList.remove("is-open");
 
@@ -3446,6 +3452,7 @@ import { createPresenceTracker } from "./presence.js";
   }
 
   function openCheckoutModal(itemId) {
+    hideActiveOrderConflictBox();
     if (catalogItems.length === 0) return;
     const found = catalogItems.find((i) => i.id === itemId) || catalogItems[0];
     if (!found) return;
@@ -3587,6 +3594,7 @@ import { createPresenceTracker } from "./presence.js";
   }
 
   function closeCheckoutModal() {
+    hideActiveOrderConflictBox();
     if (pollIntervalId) clearInterval(pollIntervalId);
     if (countdownIntervalId) clearInterval(countdownIntervalId);
     seasonalThemeEngine.stopSuccessCelebration();
@@ -4135,6 +4143,12 @@ import { createPresenceTracker } from "./presence.js";
             : payload.failure_reason !== undefined
             ? payload.failure_reason
             : currentOrderData.failure_reason,
+        in_late_grace:
+          payload.inLateGrace !== undefined
+            ? Boolean(payload.inLateGrace)
+            : payload.in_late_grace !== undefined
+            ? Boolean(payload.in_late_grace)
+            : currentOrderData.in_late_grace,
       };
     } else {
       currentOrderData.status = status;
@@ -4149,6 +4163,12 @@ import { createPresenceTracker } from "./presence.js";
 
     if (status !== "PENDING_PAYMENT") {
       showQrisFeedback("", "sky");
+      clearQrBlobUrl();
+      const qrImg = document.getElementById("qrisImgTag");
+      if (qrImg) {
+        qrImg.removeAttribute("src");
+        qrImg.classList.add("hidden");
+      }
     }
 
     if (status === "SUCCESS" || status === "DELIVERED") {
@@ -4158,6 +4178,7 @@ import { createPresenceTracker } from "./presence.js";
     }
 
     const qrWrap = document.getElementById("qrisQrCardWrap");
+    const singlePayHint = document.getElementById("qrisSinglePayHint");
     const upgradeCreditBanner = document.getElementById("qrisUpgradeCreditBanner");
     const upgradeCreditVal = document.getElementById("qrisUpgradeCreditValue");
     const paidCard = document.getElementById("qrisPaidProgressCard");
@@ -4177,6 +4198,10 @@ import { createPresenceTracker } from "./presence.js";
     const supportHintText = document.getElementById("qrisSupportHintText");
     const statusDot = document.getElementById("paymentStatusDot");
     const statusText = document.getElementById("paymentStatusText");
+
+    if (singlePayHint) {
+      singlePayHint.classList.toggle("hidden", status !== "PENDING_PAYMENT");
+    }
 
     const isCurrentOrderPaid = Boolean(
       currentOrderData.paid ||
@@ -4715,6 +4740,24 @@ import { createPresenceTracker } from "./presence.js";
         }
       }
 
+      const expCheckBtn = document.getElementById("qrisExpiredCheckBtn");
+      const expCheckFb = document.getElementById("qrisExpiredCheckFeedback");
+      const canLateCheck =
+        status === "EXPIRED" &&
+        !isCurrentOrderPaid &&
+        Boolean(currentOrderData.access_token) &&
+        !currentOrderData.read_only_preview &&
+        currentOrderData.in_late_grace !== false;
+      if (expCheckBtn) {
+        expCheckBtn.classList.toggle("hidden", !canLateCheck);
+        expCheckBtn.disabled = false;
+        expCheckBtn.textContent = tr("qrisExpiredCheckBtn");
+      }
+      if (expCheckFb) {
+        expCheckFb.classList.add("hidden");
+        expCheckFb.textContent = "";
+      }
+
       if (statusDot) statusDot.className = "w-2 h-2 rounded-full bg-slate-400 shrink-0";
       if (statusText) {
         statusText.textContent = tr("orderStatusLine", { status });
@@ -5246,7 +5289,7 @@ import { createPresenceTracker } from "./presence.js";
 
     const remainingSec = orderObj.expired_at
       ? Math.max(0, Math.floor((new Date(orderObj.expired_at).getTime() - Date.now()) / 1000))
-      : 900;
+      : 1800;
 
     showCheckoutStep(2);
     openAnimatedModal("checkoutModal");
@@ -5258,6 +5301,156 @@ import { createPresenceTracker } from "./presence.js";
       startCountdown(remainingSec);
     }
     startPaymentPolling();
+  }
+
+  let pendingConflictOrder = null;
+
+  function hideActiveOrderConflictBox() {
+    pendingConflictOrder = null;
+    const box = document.getElementById("activeOrderConflictBox");
+    if (box) box.classList.add("hidden");
+  }
+
+  function mapServerOrderToPayload(ord, fallbackItem, fallbackGamertag, fallbackWa) {
+    const matchedCatalog =
+      catalogItems.find((i) => i.name === (ord.itemName || fallbackItem?.name)) || fallbackItem || null;
+    return {
+      order_id: ord.id || ord.orderId,
+      access_token: ord.accessToken || "",
+      item_id: matchedCatalog ? matchedCatalog.id : "",
+      item_name: ord.itemName || (matchedCatalog ? matchedCatalog.name : ""),
+      num_badge: matchedCatalog ? matchedCatalog.num : "QRIS",
+      gamertag: ord.gamertag || fallbackGamertag || "",
+      phone_number: fallbackWa || "",
+      voucher_code: ord.voucherCode || "",
+      voucher_discount: Number(ord.voucherDiscountNominal) || 0,
+      original_price: Number(ord.originalPrice) || 0,
+      base_price: Number(ord.basePrice) || 0,
+      unique_code: Number(ord.uniqueCode) || 0,
+      credit_applied: Number(ord.creditAppliedNominal) || 0,
+      parent_order_id: ord.parentOrderId || null,
+      recovery_attempts: Number(ord.recoveryAttempts) || 0,
+      recovery: ord.recovery || null,
+      amount: ord.totalNominal,
+      pricing: ord.pricing || null,
+      qris_url: ord.qrDataUrl || "",
+      qris_string: ord.qrisString || "",
+      status: ord.status || "PENDING_PAYMENT",
+      created_at: ord.createdAt || new Date().toISOString(),
+      expired_at: ord.expiresAt,
+    };
+  }
+
+  function showActiveOrderConflictBox(activeOrd) {
+    pendingConflictOrder = activeOrd;
+    const box = document.getElementById("activeOrderConflictBox");
+    const descEl = document.getElementById("activeOrderConflictDesc");
+    const errBox = document.getElementById("modalFormError");
+    if (errBox) errBox.classList.add("hidden");
+    if (descEl) {
+      descEl.textContent = tr("activeOrderConflictDesc", {
+        item: activeOrd.itemName || "-",
+        gt: activeOrd.gamertag || "-",
+        amount: formatIdrExact(activeOrd.totalNominal || 0),
+      });
+    }
+    if (box) {
+      box.classList.remove("hidden");
+      replayAnimation(box, "zwush-step-enter");
+    }
+  }
+
+  function resumeConflictActiveOrder() {
+    if (!pendingConflictOrder) return;
+    const ord = pendingConflictOrder;
+    hideActiveOrderConflictBox();
+    const orderPayload = mapServerOrderToPayload(ord, currentModalItem, ord.gamertag, "");
+    saveOrderToLocalHistory(orderPayload);
+    persistActiveOrder(orderPayload);
+    syncOrderUrlParam(orderPayload.order_id);
+    renderQrisStep(orderPayload);
+  }
+
+  async function replaceConflictActiveOrder() {
+    const replaceBtn = document.getElementById("activeOrderReplaceBtn");
+    if (replaceBtn) replaceBtn.disabled = true;
+    try {
+      await createQrisOrder({ replaceActiveOrder: true });
+    } finally {
+      if (replaceBtn) replaceBtn.disabled = false;
+    }
+  }
+
+  async function checkExpiredOrderPayment() {
+    if (!currentOrderData || !currentOrderData.order_id || !currentOrderData.access_token) return;
+    const btn = document.getElementById("qrisExpiredCheckBtn");
+    const fb = document.getElementById("qrisExpiredCheckFeedback");
+    const setFb = (msg, tone) => {
+      if (!fb) return;
+      if (!msg) {
+        fb.classList.add("hidden");
+        fb.textContent = "";
+        return;
+      }
+      const cls =
+        tone === "amber"
+          ? "text-amber-300"
+          : tone === "red"
+          ? "text-red-300"
+          : "text-emerald-300";
+      fb.className = `text-[11px] font-medium px-2 leading-relaxed ${cls}`;
+      fb.textContent = msg;
+    };
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = tr("qrisExpiredCheckingBtn");
+    }
+    setFb("", "amber");
+
+    try {
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(currentOrderData.order_id)}/check-payment`,
+        {
+          method: "POST",
+          headers: { "X-Order-Token": currentOrderData.access_token },
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 429) {
+        setFb(tr("checkRateLimitMsg", { sec: data.remainingSeconds || 15 }), "amber");
+        return;
+      }
+      if (!res.ok) {
+        if (data.code === "ORDER_NOT_PAYABLE") {
+          currentOrderData.in_late_grace = false;
+          if (btn) btn.classList.add("hidden");
+          setFb(tr("expiredGraceEndedMsg"), "amber");
+        } else {
+          setFb(tr("checkSystemBusyMsg"), "red");
+        }
+        return;
+      }
+
+      if (data.verified) {
+        const merged = data.order && typeof data.order === "object" ? { ...data, ...data.order } : data;
+        const nextStatus = String(merged.status || "QUEUED").toUpperCase();
+        applyLiveOrderStatus(nextStatus, merged);
+        startPaymentPolling();
+        return;
+      }
+
+      setFb(tr("expiredPaymentNotFoundMsg"), "amber");
+    } catch {
+      setFb(tr("checkNetworkErrMsg"), "red");
+    } finally {
+      if (btn && !btn.classList.contains("hidden")) {
+        btn.disabled = false;
+        btn.textContent = tr("qrisExpiredCheckBtn");
+      }
+    }
   }
 
   function validateCheckoutStep1Form() {
@@ -5352,13 +5545,15 @@ import { createPresenceTracker } from "./presence.js";
     }
   }
 
-  async function createQrisOrder() {
+  async function createQrisOrder(options) {
     const valid = validateCheckoutStep1Form();
     if (!valid || !currentModalItem) return;
 
+    hideActiveOrderConflictBox();
     const { gamertag, rawWa, normalizedWa, errorBox } = valid;
     const effectiveItemName = currentModalItem.name;
     const defaultBuyerGamertag = (savedPlayerGamertag || "").trim();
+    const replaceActiveOrder = Boolean(options && options.replaceActiveOrder);
 
     const saveCb = document.getElementById("modalSaveInfoCheckbox");
     const shouldSaveInfo = saveCb ? saveCb.checked : rememberCheckoutInfo;
@@ -5402,6 +5597,7 @@ import { createPresenceTracker } from "./presence.js";
           voucherCode: appliedVoucher ? appliedVoucher.code : undefined,
           visitorId: presenceTracker.getVisitorId(),
           buyerGamertag: effectiveBuyerGamertag || undefined,
+          replaceActiveOrder: replaceActiveOrder || undefined,
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -5412,36 +5608,18 @@ import { createPresenceTracker } from "./presence.js";
         renderMaintenanceBanner();
         throw new Error(data.message || tr("errMaintenanceActive"));
       }
+      if (res.status === 409 && data.code === "ACTIVE_ORDER_EXISTS" && data.activeOrder) {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        showActiveOrderConflictBox(data.activeOrder);
+        return;
+      }
       if (!res.ok || !data.success) {
         throw new Error(data.message || tr("errCreateQrisFailed"));
       }
 
       const ord = data.order || data;
-      const orderPayload = {
-        order_id: ord.id || ord.orderId,
-        access_token: ord.accessToken || "",
-        item_id: currentModalItem.id,
-        item_name: ord.itemName || effectiveItemName,
-        num_badge: currentModalItem.num,
-        gamertag: ord.gamertag || gamertag,
-        phone_number: normalizedWa,
-        voucher_code: ord.voucherCode || "",
-        voucher_discount: Number(ord.voucherDiscountNominal) || 0,
-        original_price: Number(ord.originalPrice) || 0,
-        base_price: Number(ord.basePrice) || 0,
-        unique_code: Number(ord.uniqueCode) || 0,
-        credit_applied: Number(ord.creditAppliedNominal) || 0,
-        parent_order_id: ord.parentOrderId || null,
-        recovery_attempts: Number(ord.recoveryAttempts) || 0,
-        recovery: ord.recovery || null,
-        amount: ord.totalNominal,
-        pricing: ord.pricing || null,
-        qris_url: ord.qrDataUrl || "",
-        qris_string: ord.qrisString || "",
-        status: ord.status || "PENDING_PAYMENT",
-        created_at: ord.createdAt || new Date().toISOString(),
-        expired_at: ord.expiresAt,
-      };
+      const orderPayload = mapServerOrderToPayload(ord, currentModalItem, gamertag, normalizedWa);
 
       btn.disabled = false;
       btn.textContent = originalText;
@@ -5450,6 +5628,9 @@ import { createPresenceTracker } from "./presence.js";
       persistActiveOrder(orderPayload);
       syncOrderUrlParam(orderPayload.order_id);
       renderQrisStep(orderPayload);
+      if (data.reused) {
+        showQrisFeedback(tr("qrisReusedActiveToast"), "sky");
+      }
     } catch (err) {
       btn.disabled = false;
       btn.textContent = originalText;
@@ -7134,6 +7315,9 @@ import { createPresenceTracker } from "./presence.js";
     closeGamertagConfirmModal,
     confirmAndCreateQrisOrder,
     createQrisOrder,
+    resumeConflictActiveOrder,
+    replaceConflictActiveOrder,
+    checkExpiredOrderPayment,
     setStoreMode,
     bootstrapStorefront,
     hydrateFromBackend,
