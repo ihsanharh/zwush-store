@@ -2498,5 +2498,468 @@ html[data-theme="light"] #modalSaveInfoLabel {
   color: #475569;
 }
 
+/* ========================================================================= */
+/* LIMITED / SEASONAL & EVENT SALE COUNTDOWN + DISTINCT OUTLINES             */
+/* ========================================================================= */
+:root {
+  --lim-accent: #38BDF8;
+  --lim-accent-ink: #041326;
+  --lim-border: rgba(56, 189, 248, 0.52);
+  --lim-border-hover: #38BDF8;
+  --lim-glow: rgba(56, 189, 248, 0.16);
+  --lim-soft-bg: rgba(56, 189, 248, 0.12);
+  --lim-text: #BAE6FD;
+  --lim-strip-bg: linear-gradient(95deg, rgba(12, 26, 53, 0.96) 0%, rgba(16, 40, 74, 0.94) 55%, rgba(12, 26, 53, 0.96) 100%);
+  --sale-border: rgba(245, 158, 11, 0.52);
+  --sale-border-hover: #FBBF24;
+  --sale-glow: rgba(245, 158, 11, 0.16);
+}
+html[data-event="christmas"] {
+  --lim-accent: #7DD3FC;
+  --lim-accent-ink: #041326;
+  --lim-border: rgba(125, 211, 252, 0.56);
+  --lim-border-hover: #7DD3FC;
+  --lim-glow: rgba(56, 189, 248, 0.2);
+  --lim-soft-bg: rgba(56, 189, 248, 0.14);
+  --lim-text: #E0F2FE;
+  --lim-strip-bg: linear-gradient(95deg, rgba(12, 28, 56, 0.96) 0%, rgba(14, 52, 86, 0.94) 55%, rgba(12, 28, 56, 0.96) 100%);
+}
+html[data-event="summer"] {
+  --lim-accent: #FB923C;
+  --lim-accent-ink: #1C0A00;
+  --lim-border: rgba(251, 146, 60, 0.58);
+  --lim-border-hover: #FDBA74;
+  --lim-glow: rgba(251, 146, 60, 0.2);
+  --lim-soft-bg: rgba(251, 146, 60, 0.15);
+  --lim-text: #FFEDD5;
+  --lim-strip-bg: linear-gradient(95deg, rgba(35, 22, 16, 0.96) 0%, rgba(62, 33, 18, 0.94) 55%, rgba(18, 36, 48, 0.96) 100%);
+}
+html[data-event="halloween"] {
+  --lim-accent: #C084FC;
+  --lim-accent-ink: #160524;
+  --lim-border: rgba(192, 132, 252, 0.58);
+  --lim-border-hover: #D8B4FE;
+  --lim-glow: rgba(168, 85, 247, 0.22);
+  --lim-soft-bg: rgba(168, 85, 247, 0.16);
+  --lim-text: #F3E8FF;
+  --lim-strip-bg: linear-gradient(95deg, rgba(28, 16, 44, 0.96) 0%, rgba(52, 22, 68, 0.94) 55%, rgba(42, 20, 18, 0.96) 100%);
+}
+
+html[data-theme="light"] {
+  --lim-accent: #0284C7;
+  --lim-accent-ink: #FFFFFF;
+  --lim-border: rgba(2, 132, 199, 0.48);
+  --lim-border-hover: #0284C7;
+  --lim-glow: rgba(2, 132, 199, 0.14);
+  --lim-soft-bg: rgba(2, 132, 199, 0.1);
+  --lim-text: #0369A1;
+  --lim-strip-bg: linear-gradient(95deg, #F0F9FF 0%, #E0F2FE 55%, #F8FAFC 100%);
+  --sale-border: rgba(217, 119, 6, 0.48);
+  --sale-border-hover: #D97706;
+  --sale-glow: rgba(217, 119, 6, 0.14);
+}
+html[data-theme="light"][data-event="summer"] {
+  --lim-accent: #EA580C;
+  --lim-accent-ink: #FFFFFF;
+  --lim-border: rgba(234, 88, 12, 0.48);
+  --lim-border-hover: #EA580C;
+  --lim-glow: rgba(234, 88, 12, 0.14);
+  --lim-soft-bg: rgba(234, 88, 12, 0.1);
+  --lim-text: #9A3412;
+  --lim-strip-bg: linear-gradient(95deg, #FFF7ED 0%, #FFEDD5 55%, #ECFEFF 100%);
+}
+html[data-theme="light"][data-event="halloween"] {
+  --lim-accent: #9333EA;
+  --lim-accent-ink: #FFFFFF;
+  --lim-border: rgba(147, 51, 234, 0.48);
+  --lim-border-hover: #9333EA;
+  --lim-glow: rgba(147, 51, 234, 0.14);
+  --lim-soft-bg: rgba(147, 51, 234, 0.1);
+  --lim-text: #6B21A8;
+  --lim-strip-bg: linear-gradient(95deg, #FAF5FF 0%, #F3E8FF 55%, #FFF7ED 100%);
+}
+
+/* Pulsing live dot */
+@keyframes zwushLivePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.zwush-pulse-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--lim-accent);
+  flex-shrink: 0;
+  animation: zwushLivePulse 1.5s ease-in-out infinite;
+}
+.zwush-pulse-dot-sale {
+  background-color: #FBBF24;
+}
+.zwush-cd-urgent .zwush-pulse-dot,
+.zwush-pulse-dot-urgent {
+  background-color: #FB7185 !important;
+}
+
+/* Hero Limited Event Announcement Strip (auto-shown when limited items exist) */
+.zwush-hero-limited-strip {
+  position: relative;
+  border-radius: 16px;
+  border: 1.5px solid var(--lim-border);
+  background: var(--lim-strip-bg);
+  box-shadow: 0 6px 20px -10px var(--lim-glow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.zwush-hero-limited-strip:hover {
+  border-color: var(--lim-border-hover);
+}
+.zwush-hero-limited-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--lim-soft-bg);
+  border: 1px solid var(--lim-border);
+  color: var(--lim-accent);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.zwush-hero-limited-icon::before {
+  content: "✦";
+}
+html[data-event="christmas"] .zwush-hero-limited-icon::before {
+  content: "❄️";
+}
+html[data-event="summer"] .zwush-hero-limited-icon::before {
+  content: "☀️";
+}
+html[data-event="halloween"] .zwush-hero-limited-icon::before {
+  content: "🎃";
+}
+.zwush-hero-limited-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--lim-soft-bg);
+  border: 1px solid var(--lim-border);
+  color: var(--lim-text);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.zwush-hero-limited-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(5, 13, 30, 0.72);
+  border: 1px solid var(--lim-border);
+  color: var(--lim-text);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+html[data-theme="light"] .zwush-hero-limited-timer {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0F172A;
+}
+.zwush-hero-limited-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  background: var(--lim-accent);
+  color: var(--lim-accent-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+.zwush-hero-limited-cta:hover {
+  filter: brightness(1.08);
+}
+.zwush-hero-limited-cta:active {
+  transform: translateY(1px);
+}
+html[data-theme="light"] #heroLimitedTitle {
+  color: #0F172A !important;
+}
+html[data-theme="light"] #heroLimitedSub {
+  color: #475569 !important;
+}
+
+/* Auto-appearing Limited Category Tab */
+.zwush-limited-tab {
+  border-color: var(--lim-border) !important;
+  background: var(--lim-soft-bg) !important;
+  color: var(--lim-text) !important;
+}
+.zwush-limited-tab:hover {
+  border-color: var(--lim-border-hover) !important;
+}
+.zwush-limited-tab.is-active {
+  background: var(--lim-accent) !important;
+  border-color: var(--lim-accent) !important;
+  color: var(--lim-accent-ink) !important;
+}
+.zwush-limited-tab.is-active .zwush-limited-tab-count {
+  color: var(--lim-accent-ink) !important;
+  opacity: 0.8;
+}
+
+/* Distinct Catalog Card Outlines (aligned heights with regular cards) */
+.zwush-card-limited {
+  border-color: var(--lim-border) !important;
+  box-shadow: 0 0 0 1px var(--lim-glow), 0 8px 22px -12px var(--lim-glow) !important;
+}
+.zwush-card-limited:hover {
+  border-color: var(--lim-border-hover) !important;
+}
+.zwush-card-event-sale {
+  border-color: var(--sale-border) !important;
+  box-shadow: 0 0 0 1px var(--sale-glow), 0 8px 22px -12px var(--sale-glow) !important;
+}
+.zwush-card-event-sale:hover {
+  border-color: var(--sale-border-hover) !important;
+}
+
+/* Compact Dark Bottom Bar Inside Image Stage (keeps grid card heights 100% aligned) */
+.zwush-card-timer-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: linear-gradient(180deg, rgba(5, 11, 24, 0.72) 0%, rgba(5, 11, 24, 0.94) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.zwush-card-timer-bar-limited {
+  border-top-color: var(--lim-border);
+  color: var(--lim-text);
+}
+html[data-theme="light"] .zwush-card-timer-bar-limited {
+  color: #E0F2FE;
+}
+.zwush-card-timer-bar-sale {
+  border-top-color: var(--sale-border);
+  color: #FDE68A;
+}
+.zwush-card-timer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.zwush-card-timer-val {
+  flex-shrink: 0;
+  color: #FFFFFF;
+  letter-spacing: 0.01em;
+}
+
+/* Option A "Item Shop Clock" (4-Block Live Countdown for Promo Banners) */
+.zwush-drop-pill-img {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 9999px;
+  background: rgba(5, 11, 24, 0.84);
+  border: 1px solid var(--lim-border);
+  color: #F8FAFC;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.zwush-drop-pill-img-sale {
+  border-color: var(--sale-border);
+  color: #FDE68A;
+}
+
+.zwush-drop-clock {
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: rgba(5, 13, 30, 0.65);
+  border: 1px solid var(--lim-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zwush-drop-clock-sale {
+  border-color: var(--sale-border);
+}
+html[data-theme="light"] .zwush-drop-clock {
+  background: #F8FAFC;
+}
+.zwush-drop-clock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lim-text);
+}
+.zwush-drop-clock-sale .zwush-drop-clock-head {
+  color: #FCD34D;
+}
+html[data-theme="light"] .zwush-drop-clock-sale .zwush-drop-clock-head {
+  color: #B45309;
+}
+.zwush-drop-clock-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.zwush-drop-digit {
+  border-radius: 8px;
+  padding: 5px 4px;
+  text-align: center;
+  background: rgba(12, 26, 53, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+html[data-theme="light"] .zwush-drop-digit {
+  background: #FFFFFF;
+  border-color: #CBD5E1;
+}
+.zwush-drop-digit-val {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="light"] .zwush-drop-digit-val {
+  color: #0F172A;
+}
+.zwush-drop-digit-unit {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #94A3B8;
+  line-height: 1.1;
+}
+html[data-theme="light"] .zwush-drop-digit-unit {
+  color: #64748B;
+}
+
+/* Automatic < 24h Urgency Accent */
+.zwush-cd-urgent {
+  border-color: rgba(251, 113, 133, 0.65) !important;
+  color: #FDA4AF !important;
+}
+.zwush-drop-clock.zwush-cd-urgent {
+  background: rgba(76, 5, 25, 0.42);
+}
+.zwush-drop-clock.zwush-cd-urgent .zwush-drop-clock-head {
+  color: #FDA4AF !important;
+}
+.zwush-drop-clock.zwush-cd-urgent .zwush-drop-digit {
+  border-color: rgba(251, 113, 133, 0.35);
+}
+.zwush-drop-clock.zwush-cd-urgent .zwush-drop-digit-val {
+  color: #FECDD3;
+}
+html[data-theme="light"] .zwush-cd-urgent {
+  color: #BE123C !important;
+}
+html[data-theme="light"] .zwush-drop-clock.zwush-cd-urgent {
+  background: #FFF1F2;
+}
+html[data-theme="light"] .zwush-drop-clock.zwush-cd-urgent .zwush-drop-clock-head {
+  color: #BE123C !important;
+}
+html[data-theme="light"] .zwush-drop-clock.zwush-cd-urgent .zwush-drop-digit-val {
+  color: #9F1239;
+}
+.zwush-card-timer-bar.zwush-cd-urgent {
+  border-top-color: rgba(251, 113, 133, 0.72) !important;
+  color: #FECDD3 !important;
+}
+.zwush-card-timer-bar.zwush-cd-urgent .zwush-card-timer-val {
+  color: #FDA4AF !important;
+}
+
+/* Checkout Modal Countdown Strip (theme-aware) */
+.zwush-modal-cd-limited {
+  background: var(--lim-soft-bg);
+  border: 1px solid var(--lim-border);
+  color: var(--lim-text);
+}
+.zwush-modal-cd-sale {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid var(--sale-border);
+  color: #FDE68A;
+}
+html[data-theme="light"] .zwush-modal-cd-sale {
+  background: #FFFBEB;
+  color: #92400E;
+}
+
+/* Live Showcase Countdown Badge */
+.zwush-showcase-cd-pill {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Low-perf & reduced motion safety for pulse dot */
+html[data-perf="low"] .zwush-pulse-dot {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zwush-pulse-dot {
+    animation: none !important;
+  }
+}
+
+
 
 

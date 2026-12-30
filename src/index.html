@@ -144,7 +144,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./app.min.css?v=20261230a" />
+  <link rel="stylesheet" href="./app.min.css?v=20261230c" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
   <canvas id="zwushSeasonalCanvas" aria-hidden="true"></canvas>
@@ -356,6 +356,39 @@
   <!-- ===================================================================== -->
   <section id="top" class="pt-7 pb-4 sm:pt-10 sm:pb-6 px-4 sm:px-6">
     <div class="max-w-6xl mx-auto space-y-5">
+      <!-- Auto-appearing Theme-Aware Limited Drop Announcement Strip -->
+      <div id="heroLimitedStrip" class="hidden zwush-hero-limited-strip px-3.5 py-2.5 sm:px-4 sm:py-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <span class="zwush-hero-limited-icon" aria-hidden="true"></span>
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="heroLimitedBadge" class="zwush-hero-limited-pill">
+                  <span class="zwush-pulse-dot"></span>
+                  <span id="heroLimitedBadgeText">LIMITED DROP</span>
+                </span>
+                <span id="heroLimitedTitle" class="font-extrabold text-xs sm:text-sm text-white leading-snug truncate"></span>
+              </div>
+              <p id="heroLimitedSub" class="text-[11px] sm:text-xs text-slate-300 leading-snug truncate"></p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+            <div id="heroLimitedTimerWrap" class="hidden zwush-hero-limited-timer">
+              <span class="zwush-pulse-dot"></span>
+              <time id="heroLimitedTimer" datetime=""></time>
+            </div>
+            <button
+              id="heroLimitedCtaBtn"
+              type="button"
+              data-action="jumpToLimitedCatalog"
+              class="zwush-hero-limited-cta"
+            >
+              <span id="heroLimitedCtaText">Lihat Item Limited ↓</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="zwush-hero-shell">
         <div id="zwushHeroOuterTop" aria-hidden="true"></div>
         <div class="zwush-hero-clip">
@@ -738,7 +771,7 @@
                   <time
                     id="hiveSaleShowcaseCountdown"
                     datetime=""
-                    class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 font-mono text-[10px] font-extrabold text-amber-200 leading-none shrink-0"
+                    class="hidden zwush-showcase-cd-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 font-mono text-[10px] font-extrabold text-amber-200 leading-none shrink-0"
                   ></time>
                   <span id="hiveSaleShowcaseSubtitle" class="text-xs font-semibold text-slate-300 leading-snug"></span>
                 </div>
@@ -1840,7 +1873,7 @@
     </div>
   </div>
 
-  <script defer src="./i18n.js?v=20261230b"></script>
-  <script defer src="./app.js?v=20261230a"></script>
+  <script defer src="./i18n.js?v=20261230c"></script>
+  <script defer src="./app.js?v=20261230c"></script>
 </body>
 </html>
