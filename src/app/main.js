@@ -23,17 +23,24 @@ import { createPresenceTracker } from "./presence.js";
   "use strict";
 
   const seasonalThemeEngine = createSeasonalThemeEngine();
-  const presenceTracker = createPresenceTracker(() => ({
-    storeMode: activeStoreMode,
-    region: activeRegion?.code || "ID",
-    currency: activeRegion?.currency || "IDR",
-    lang: activeLang || "id",
-    savedGamertag: savedPlayerGamertag || "",
-    gamertag:
-      (document.getElementById("modalGamertag")?.value || "").trim() ||
-      savedPlayerGamertag ||
-      "",
-  }));
+  const presenceTracker = createPresenceTracker(() => {
+    const checkoutEl = document.getElementById("checkoutModal");
+    const isCheckoutOpen = Boolean(checkoutEl && !checkoutEl.classList.contains("hidden"));
+    const activeTargetGt = isCheckoutOpen
+      ? ((document.getElementById("modalGamertag")?.value || "").trim() ||
+          (currentOrderData && currentOrderData.gamertag) ||
+          savedPlayerGamertag ||
+          "")
+      : savedPlayerGamertag || "";
+    return {
+      storeMode: activeStoreMode,
+      region: activeRegion?.code || "ID",
+      currency: activeRegion?.currency || "IDR",
+      lang: activeLang || "id",
+      savedGamertag: savedPlayerGamertag || "",
+      gamertag: activeTargetGt,
+    };
+  });
 
   let storefrontConfig = null;
   let storefrontConfigState = "loading"; // "loading" | "ready" | "error"
@@ -4204,11 +4211,13 @@ import { createPresenceTracker } from "./presence.js";
     if (voucherFeedback) voucherFeedback.classList.add("hidden");
     const saveCb = document.getElementById("modalSaveInfoCheckbox");
     const shouldKeepSaved = saveCb ? saveCb.checked : rememberCheckoutInfo;
+    const gtInput = document.getElementById("modalGamertag");
+    const waInput = document.getElementById("modalWhatsappInput");
     if (!shouldKeepSaved) {
-      const gtInput = document.getElementById("modalGamertag");
-      const waInput = document.getElementById("modalWhatsappInput");
       if (gtInput) gtInput.value = "";
       if (waInput) waInput.value = "";
+    } else if (gtInput) {
+      gtInput.value = savedPlayerGamertag || "";
     }
     const shouldReturnToHistory = returnToHistoryOnCheckoutClose;
     returnToHistoryOnCheckoutClose = false;
@@ -8223,6 +8232,7 @@ import { createPresenceTracker } from "./presence.js";
       modalGamertag.addEventListener("input", () => {
         updateCheckoutGiftModeHint();
         updateModalPriceSummary();
+        presenceTracker.report({});
       });
       bindEnterKey(modalGamertag, submitCheckoutIfReady);
     }
