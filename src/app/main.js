@@ -6160,8 +6160,8 @@ import { createPresenceTracker } from "./presence.js";
     rememberCheckoutInfo = shouldSaveInfo;
     if (shouldSaveInfo) {
       // Only claim the typed gamertag if this visitor is currently a guest/anonymous.
-      // If they already have a saved gamertag (e.g. Hattori), keep it intact so gifting
-      // to someone else (e.g. Mutsumi) never overwrites the buyer's identity!
+      // If they already have a saved gamertag (e.g. Steve123), keep it intact so gifting
+      // to someone else (e.g. Alex456) never overwrites the buyer's identity!
       if (!defaultBuyerGamertag) {
         savedPlayerGamertag = gamertag;
         try {
