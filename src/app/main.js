@@ -2184,7 +2184,11 @@ import { createPresenceTracker } from "./presence.js";
     setT("qrisRefundNoteLabel", "refundNoteLabel");
     setT("receiptBadgeText", "receiptBadgeText");
     setT("receiptTitleText", "receiptTitleText");
-    setH("receiptDescText", "receiptDescHtml");
+    const receiptDescEl = document.getElementById("receiptDescText");
+    if (receiptDescEl) {
+      const targetGt = (currentOrderData && currentOrderData.gamertag) || "Gamertag";
+      receiptDescEl.innerHTML = tr("receiptDescHtml", { gt: escapeHtml(targetGt) });
+    }
     setT("receiptTextBoxLabel", "receiptTextBoxLabel");
     setT("receiptDateLabel", "receiptDateLabel");
     setT("receiptUniqueCodeLabel", "receiptUniqueCodeLabel");
@@ -2510,6 +2514,36 @@ import { createPresenceTracker } from "./presence.js";
     const clearBtn = document.getElementById("clearCatalogSearchBtn");
     if (clearBtn) clearBtn.classList.add("hidden");
     renderCatalog();
+  }
+
+  function isMinecoinIntentQuery(rawQuery) {
+    const q = String(rawQuery || "").trim().toLowerCase();
+    if (!q) return false;
+    return /(top\s*-?\s*up|topup|mine\s*coin|minecoins|mcoin|mcoins|\bcoins?\b|\bkoin\b|\bmc\b|redeem|kode\s*redeem|voucher\s*mc|marketplace|\b(320|1020|1720|3500|8800)\b)/i.test(
+      q
+    );
+  }
+
+  function isHiveIntentQuery(rawQuery) {
+    const q = String(rawQuery || "").trim().toLowerCase();
+    if (!q) return false;
+    return /(hive|rank|hive\+|ultimate|pet|mount|costume|hat|backbling|bundle|replay|pass|jetpack|gift|booster|avatar|hub|title)/i.test(
+      q
+    );
+  }
+
+  function switchToSuggestedMode(targetMode) {
+    const next = targetMode === "minecoins" ? "minecoins" : "hive";
+    if (next === "minecoins") {
+      // Clear search so the full Minecoins pack list immediately appears
+      catalogSearchQuery = "";
+      currentCatalogPage = 1;
+      const input = document.getElementById("catalogSearchInput");
+      if (input) input.value = "";
+      const clearBtn = document.getElementById("clearCatalogSearchBtn");
+      if (clearBtn) clearBtn.classList.add("hidden");
+    }
+    setStoreMode(next, { scrollTo: "katalog" });
   }
 
   function goToCatalogPage(pageNum, shouldScroll) {
@@ -3392,8 +3426,42 @@ import { createPresenceTracker } from "./presence.js";
 
     if (filtered.length === 0) {
       if (paginationEl) paginationEl.classList.add("hidden");
+      const suggestMinecoins = activeStoreMode === "hive" && isMinecoinIntentQuery(query);
+      const suggestHive = activeStoreMode === "minecoins" && isHiveIntentQuery(query);
+      const suggestCardHtml = suggestMinecoins
+        ? `
+          <div class="max-w-md mx-auto p-4 rounded-xl bg-amber-500/10 border border-amber-500/35 text-center space-y-2.5">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-200">🪙 ${escapeHtml(tr("searchSuggestMinecoinsTitle"))}</div>
+            <p class="text-[11px] sm:text-xs text-slate-300 leading-relaxed">${escapeHtml(tr("searchSuggestMinecoinsDesc"))}</p>
+            <button
+              type="button"
+              data-action="switchToSuggestedMode"
+              data-arg="minecoins"
+              class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#061638] font-extrabold text-xs transition-colors"
+            >
+              ${escapeHtml(tr("searchSuggestMinecoinsBtn"))}
+            </button>
+          </div>
+        `
+        : suggestHive
+        ? `
+          <div class="max-w-md mx-auto p-4 rounded-xl bg-sky-500/10 border border-sky-500/35 text-center space-y-2.5">
+            <div class="text-xs sm:text-sm font-extrabold text-sky-200">🐝 ${escapeHtml(tr("searchSuggestHiveTitle"))}</div>
+            <p class="text-[11px] sm:text-xs text-slate-300 leading-relaxed">${escapeHtml(tr("searchSuggestHiveDesc"))}</p>
+            <button
+              type="button"
+              data-action="switchToSuggestedMode"
+              data-arg="hive"
+              class="px-4 py-2.5 rounded-xl bg-[#2D8CFF] hover:bg-sky-400 text-[#061638] font-extrabold text-xs transition-colors"
+            >
+              ${escapeHtml(tr("searchSuggestHiveBtn"))}
+            </button>
+          </div>
+        `
+        : "";
       gridEl.innerHTML = `
         <div class="col-span-full p-8 rounded-2xl bg-[#0C1A35] border border-[#15284D] text-center space-y-3">
+          ${suggestCardHtml}
           <div class="text-sm font-bold text-white">${escapeHtml(tr("catalogEmptyTitle"))}</div>
           <p class="text-xs text-slate-400">${escapeHtml(tr("catalogEmptyDesc"))}</p>
           ${
@@ -3411,8 +3479,26 @@ import { createPresenceTracker } from "./presence.js";
     currentCatalogPage = Math.min(Math.max(1, currentCatalogPage), totalPages);
     const startIdx = (currentCatalogPage - 1) * CATALOG_PAGE_SIZE;
     const visibleItems = filtered.slice(startIdx, startIdx + CATALOG_PAGE_SIZE);
+    const inlineMinecoinBannerHtml =
+      activeStoreMode === "hive" && isMinecoinIntentQuery(query)
+        ? `
+          <div class="col-span-full px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="text-xs text-amber-100 font-semibold">
+              🪙 ${escapeHtml(tr("searchSuggestMinecoinsInline"))} <span class="text-slate-300 font-normal">${escapeHtml(tr("searchSuggestMinecoinsDesc"))}</span>
+            </div>
+            <button
+              type="button"
+              data-action="switchToSuggestedMode"
+              data-arg="minecoins"
+              class="shrink-0 px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#061638] font-extrabold text-[11px] transition-colors"
+            >
+              ${escapeHtml(tr("searchSuggestMinecoinsBtn"))}
+            </button>
+          </div>
+        `
+        : "";
 
-    gridEl.innerHTML = visibleItems
+    gridEl.innerHTML = inlineMinecoinBannerHtml + visibleItems
       .map((item) => {
         const badge = item.isMinecoinProduct
           ? { label: item.badge || "COINS", cls: "bg-amber-500/20 border-amber-500/40 text-amber-300" }
@@ -5665,6 +5751,12 @@ import { createPresenceTracker } from "./presence.js";
     if (dateValEl) dateValEl.textContent = isId ? `${dateStr} WIB` : dateStr;
     document.getElementById("receiptItemName").textContent = completedOrder.item_name;
     document.getElementById("receiptGamertag").textContent = completedOrder.gamertag;
+    const receiptDescEl = document.getElementById("receiptDescText");
+    if (receiptDescEl) {
+      receiptDescEl.innerHTML = tr("receiptDescHtml", {
+        gt: escapeHtml(completedOrder.gamertag || "Gamertag"),
+      });
+    }
 
     const receiptWaRow = document.getElementById("receiptWaRow");
     if (completedOrder.phone_number) {
@@ -8110,6 +8202,7 @@ import { createPresenceTracker } from "./presence.js";
       goToPromoSlide: (arg) => goToPromoSlide(Number(arg), true),
       stepHiveSaleShowcase: (arg) => stepHiveSaleShowcase(Number(arg)),
       setStoreMode: (arg) => setStoreMode(arg),
+      switchToSuggestedMode: (arg) => switchToSuggestedMode(arg),
       bootstrapStorefront: () => void bootstrapStorefront(),
       hydrateFromBackend: () => void hydrateFromBackend(),
       selectRegionManual: (arg) => selectRegionManual(arg),
