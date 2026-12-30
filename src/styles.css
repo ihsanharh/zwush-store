@@ -154,6 +154,29 @@ body.modal-locked {
   transition: transform 240ms var(--ease-spring);
 }
 
+/* Theme-adaptive logo: crisp white+gold on dark themes, main dark+gold on light themes */
+.zwush-logo-adaptive {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.zwush-logo-adaptive .zwush-logo-on-dark {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.zwush-logo-adaptive .zwush-logo-on-light {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+html[data-theme="light"] .zwush-logo-adaptive .zwush-logo-on-dark {
+  display: none;
+}
+html[data-theme="light"] .zwush-logo-adaptive .zwush-logo-on-light {
+  display: block;
+}
+
 @media (hover: hover) and (pointer: fine) {
   a:hover .zwush-logo-frameless img {
     transform: scale(1.06);

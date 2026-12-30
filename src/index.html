@@ -17,8 +17,8 @@
   <meta property="og:locale:alternate" content="en_US" />
   <meta property="og:title" content="Zwush Store | Beli Rank &amp; Kosmetik The Hive via In-Game Gift 24/7" />
   <meta property="og:description" content="Beli Rank, Bundle, Pet, Mount, Hat, dan Costume The Hive Minecraft Bedrock jauh lebih hemat &amp; murah. Otomatis 24/7 via QRIS tanpa perlu password." />
-  <meta property="og:image" content="https://zwush.store/assets/og-preview.png?v=3" />
-  <meta property="og:image:secure_url" content="https://zwush.store/assets/og-preview.png?v=3" />
+  <meta property="og:image" content="https://zwush.store/assets/og-preview.png?v=4" />
+  <meta property="og:image:secure_url" content="https://zwush.store/assets/og-preview.png?v=4" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -27,7 +27,7 @@
   <meta name="twitter:url" content="https://zwush.store/" />
   <meta name="twitter:title" content="Zwush Store | Beli Rank &amp; Kosmetik The Hive via In-Game Gift 24/7" />
   <meta name="twitter:description" content="Beli Rank, Bundle, Pet, Mount, Hat, dan Costume The Hive Minecraft Bedrock jauh lebih hemat via QRIS otomatis 24/7." />
-  <meta name="twitter:image" content="https://zwush.store/assets/og-preview.png?v=3" />
+  <meta name="twitter:image" content="https://zwush.store/assets/og-preview.png?v=4" />
   <meta name="twitter:image:alt" content="Zwush Store | Beli Rank & Kosmetik The Hive Minecraft Bedrock Otomatis 24/7 via QRIS" />
   <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#111318" />
@@ -36,9 +36,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/png" href="./assets/favicon.png?v=20261227" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261227" />
-  <link rel="manifest" href="./site.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/favicon.png?v=20261230" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="./assets/favicon-dark.png?v=20261230" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/png" href="./assets/favicon.png?v=20261230" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261230" />
+  <link rel="manifest" href="./site.webmanifest?v=20261230" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -48,8 +50,8 @@
         "@id": "https://zwush.store/#store",
         "name": "Zwush Store",
         "url": "https://zwush.store/",
-        "logo": "https://zwush.store/assets/zwushstore.png?v=20261227",
-        "image": "https://zwush.store/assets/og-preview.png?v=3",
+        "logo": "https://zwush.store/assets/zwushstore.png?v=20261230",
+        "image": "https://zwush.store/assets/og-preview.png?v=4",
         "description": "Toko otomatis 24/7 untuk pembelian Rank, Bundle, Pet, Mount, Hat, dan Costume The Hive Minecraft Bedrock via in-game Gift dengan pembayaran QRIS.",
         "priceRange": "Rp15.000 - Rp300.000",
         "paymentAccepted": "QRIS",
@@ -144,7 +146,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./app.min.css?v=20261230d" />
+  <link rel="stylesheet" href="./app.min.css?v=20261230e" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
   <canvas id="zwushSeasonalCanvas" aria-hidden="true"></canvas>
@@ -166,10 +168,16 @@
       <!-- Brand (Frameless Logo + Title) -->
       <a href="#top" class="relative z-10 flex items-center gap-2.5 group min-w-0 shrink">
         <div class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 zwush-logo-frameless" data-logo-slot data-logo-frameless>
-          <picture>
-            <source srcset="./assets/zwushstore-96.webp?v=20261228" type="image/webp" />
-            <img src="./assets/zwushstore-96.png?v=20261228" alt="Zwush Store Logo" width="36" height="36" decoding="async" />
-          </picture>
+          <span class="zwush-logo-adaptive">
+            <picture class="zwush-logo-on-dark">
+              <source srcset="./assets/zwushstore-dark-96.webp?v=20261230" type="image/webp" />
+              <img src="./assets/zwushstore-dark-96.png?v=20261230" alt="Zwush Store Logo" width="36" height="36" decoding="async" />
+            </picture>
+            <picture class="zwush-logo-on-light">
+              <source srcset="./assets/zwushstore-light-96.webp?v=20261230" type="image/webp" />
+              <img src="./assets/zwushstore-light-96.png?v=20261230" alt="Zwush Store Logo" width="36" height="36" decoding="async" />
+            </picture>
+          </span>
         </div>
         <span class="font-extrabold text-[15px] sm:text-base tracking-tight text-white truncate">Zwush Store</span>
       </a>
@@ -848,10 +856,16 @@
     <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl overflow-hidden border border-[#254B8C] shrink-0 zwush-logo-frame" data-logo-slot>
-          <picture>
-            <source srcset="./assets/zwushstore-96.webp?v=20261228" type="image/webp" />
-            <img src="./assets/zwushstore-96.png?v=20261228" alt="Zwush Store Logo" width="36" height="36" loading="lazy" decoding="async" />
-          </picture>
+          <span class="zwush-logo-adaptive">
+            <picture class="zwush-logo-on-dark">
+              <source srcset="./assets/zwushstore-dark-96.webp?v=20261230" type="image/webp" />
+              <img src="./assets/zwushstore-dark-96.png?v=20261230" alt="Zwush Store Logo" width="36" height="36" loading="lazy" decoding="async" />
+            </picture>
+            <picture class="zwush-logo-on-light">
+              <source srcset="./assets/zwushstore-light-96.webp?v=20261230" type="image/webp" />
+              <img src="./assets/zwushstore-light-96.png?v=20261230" alt="Zwush Store Logo" width="36" height="36" loading="lazy" decoding="async" />
+            </picture>
+          </span>
         </div>
         <div>
           <div class="font-extrabold text-white text-sm">Zwush Store</div>
@@ -1888,7 +1902,7 @@
     </div>
   </div>
 
-  <script defer src="./i18n.js?v=20261230d"></script>
-  <script defer src="./app.js?v=20261230d"></script>
+  <script defer src="./i18n.js?v=20261230e"></script>
+  <script defer src="./app.js?v=20261230e"></script>
 </body>
 </html>

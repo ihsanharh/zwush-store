@@ -485,17 +485,30 @@ import { createPresenceTracker } from "./presence.js";
       }
       if (slot.querySelector("img")) return;
       slot.innerHTML = `
-        <picture>
-          <source srcset="./assets/zwushstore-96.webp?v=20261228" type="image/webp" />
-          <img
-            src="./assets/zwushstore-96.png?v=20261228"
-            alt="Zwush Store Logo"
-            width="36"
-            height="36"
-            loading="lazy"
-            decoding="async"
-          />
-        </picture>
+        <span class="zwush-logo-adaptive">
+          <picture class="zwush-logo-on-dark">
+            <source srcset="./assets/zwushstore-dark-96.webp?v=20261230" type="image/webp" />
+            <img
+              src="./assets/zwushstore-dark-96.png?v=20261230"
+              alt="Zwush Store Logo"
+              width="36"
+              height="36"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <picture class="zwush-logo-on-light">
+            <source srcset="./assets/zwushstore-light-96.webp?v=20261230" type="image/webp" />
+            <img
+              src="./assets/zwushstore-light-96.png?v=20261230"
+              alt="Zwush Store Logo"
+              width="36"
+              height="36"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+        </span>
       `;
     });
   }
