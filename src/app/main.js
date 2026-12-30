@@ -422,12 +422,68 @@ import { createPresenceTracker } from "./presence.js";
     } catch {}
   }
 
-  function formatPromoCtaInnerHtml(labelText) {
+  function sleepMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Fetches an endpoint with automatic exponential-backoff retries on transient
+   * network errors, timeouts, 408/429, or 5xx responses (never retries 400/403/404).
+   */
+  async function fetchWithRetry(url, options = {}) {
+    const attempts = Math.max(1, Number(options.attempts) || 3);
+    const timeoutMs = Math.max(2000, Number(options.timeoutMs) || 8500);
+    const retryDelays = Array.isArray(options.retryDelays) ? options.retryDelays : [750, 1750];
+    let lastRes = null;
+
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const res =
+          i === 0 && options.initialPromise
+            ? await options.initialPromise
+            : await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+        if (res && res.ok) return res;
+        lastRes = res || null;
+        const status = res ? Number(res.status) || 0 : 0;
+        const retryable = !res || status === 0 || status === 408 || status === 429 || status >= 500;
+        if (!retryable) return res;
+      } catch {
+        lastRes = null;
+      }
+      if (i < attempts - 1) {
+        const delay = Number(retryDelays[Math.min(i, retryDelays.length - 1)]) || 1000;
+        await sleepMs(delay);
+      }
+    }
+    return lastRes;
+  }
+
+  function formatPromoCtaInnerHtml(labelText, options = {}) {
     const clean = String(labelText || "").trim();
+    const appendArrow = options.appendArrow !== false;
     const hasTrailingSymbol = /[→↓↗✓]$/.test(clean);
-    return hasTrailingSymbol
-      ? `<span>${escapeHtml(clean)}</span>`
-      : `<span>${escapeHtml(clean)}</span><span aria-hidden="true">→</span>`;
+    if (!appendArrow || hasTrailingSymbol) {
+      return `<span>${escapeHtml(clean)}</span>`;
+    }
+    return `<span>${escapeHtml(clean)}</span><span aria-hidden="true">→</span>`;
+  }
+
+  function resolveLocalizedBannerCta(rawCta, actionType, defaultCta) {
+    const custom = String(rawCta || "").trim();
+    if (!custom) return defaultCta;
+    if (actionType === "ITEM" && /^(beli(\s+sekarang)?|buy(\s+now)?)\s*[→↓]?$/i.test(custom)) {
+      return defaultCta;
+    }
+    if (activeLang !== "id") {
+      if (
+        /^(beli(\s+sekarang)?|lihat\s+item(\s+promo)?|lihat\s+kategori|lihat\s+info|pakai\s+kode\s+promo|aktifkan\s+voucher)\s*[→↓]?$/i.test(
+          custom
+        )
+      ) {
+        return defaultCta;
+      }
+    }
+    return custom;
   }
 
   function syncPromoBannerVoucherStates() {
@@ -999,9 +1055,12 @@ import { createPresenceTracker } from "./presence.js";
       const canUsePrefetch =
         options.prefetchedBannersPromise &&
         String(options.prefetchedBannersCurrency || "").toUpperCase() === rawCurrency;
-      const bRes = canUsePrefetch
-        ? await options.prefetchedBannersPromise
-        : await fetch(`/api/banners?currency=${reqCurrency}`, { signal: AbortSignal.timeout(8000) });
+      const bRes = await fetchWithRetry(`/api/banners?currency=${reqCurrency}`, {
+        initialPromise: canUsePrefetch ? options.prefetchedBannersPromise : null,
+        attempts: 3,
+        timeoutMs: 8500,
+        retryDelays: [750, 1750],
+      });
       if (bRes && bRes.ok) {
         const bJson = await bRes.json();
         if (bJson.serverTime) {
@@ -1453,8 +1512,12 @@ import { createPresenceTracker } from "./presence.js";
     const revealParent = el.closest("[data-reveal]");
     if (revealParent) revealParent.classList.add("is-visible");
     if (el.hasAttribute("data-reveal")) el.classList.add("is-visible");
-    const headerHeight = document.getElementById("siteHeader")?.getBoundingClientRect().height || 76;
-    const y = el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - headerHeight - 12;
+    const cssOffset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zw-sticky-offset"));
+    const headerOffset =
+      Number.isFinite(cssOffset) && cssOffset > 0
+        ? cssOffset
+        : (document.getElementById("siteHeader")?.getBoundingClientRect().height || 76) + 14;
+    const y = el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - headerOffset;
     window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
   }
 
@@ -1599,18 +1662,20 @@ import { createPresenceTracker } from "./presence.js";
         `;
       }
 
-      const hasAction = Boolean(b.actionType && b.actionType !== "NONE");
+      const normalizedActionType = String(b.actionType || "NONE").toUpperCase();
+      const hasAction = Boolean(normalizedActionType && normalizedActionType !== "NONE");
       const defaultCta =
-        b.actionType === "EVENT_SALE"
+        normalizedActionType === "EVENT_SALE"
           ? tr("promoCtaEventSale")
-          : b.actionType === "CATEGORY"
+          : normalizedActionType === "CATEGORY"
           ? tr("promoCtaCategory")
-          : b.actionType === "VOUCHER"
+          : normalizedActionType === "VOUCHER"
           ? tr("promoCtaVoucher")
-          : b.actionType === "URL"
+          : normalizedActionType === "URL"
           ? tr("promoCtaUrl")
           : tr("promoCtaItem");
-      const ctaText = String(b.ctaLabel || defaultCta || "").trim();
+      const ctaText = resolveLocalizedBannerCta(b.ctaLabel, normalizedActionType, defaultCta);
+      const isItemAction = normalizedActionType === "ITEM";
       const titleText = String(b.title || "").trim();
       const subtitleText = String(b.subtitle || "").trim();
       const badgeText = String(b.badge || "").trim();
@@ -1673,7 +1738,7 @@ import { createPresenceTracker } from "./presence.js";
 
       const showScrim = Boolean(titleText || priceRowHtml || hasAction);
       const isInitialActive = !isClone && realIdx === activePromoIndex;
-      const isVoucherAction = String(b.actionType || "").toUpperCase() === "VOUCHER";
+      const isVoucherAction = normalizedActionType === "VOUCHER";
       const bannerVoucherCode = isVoucherAction ? sanitizeVoucherCodeInput(b.actionValue) : "";
       const activeGlobalVoucherCode = sanitizeVoucherCodeInput(
         (activeCatalogVoucher && activeCatalogVoucher.valid ? activeCatalogVoucher.code : "") ||
@@ -1689,10 +1754,11 @@ import { createPresenceTracker } from "./presence.js";
       const voucherToastHtml = isVoucherAction
         ? `<div class="js-promo-voucher-toast zwush-peek-voucher-toast hidden"></div>`
         : "";
+      const ctaInnerHtml = formatPromoCtaInnerHtml(displayCtaText, { appendArrow: !isItemAction });
 
       const ctaHtml = hasAction
         ? isClone
-          ? `<span class="zwush-promo-cta${isBannerVoucherActive ? " is-voucher-active" : ""}"${voucherDataAttrs} aria-hidden="true">${formatPromoCtaInnerHtml(displayCtaText)}</span>`
+          ? `<span class="zwush-promo-cta${isBannerVoucherActive ? " is-voucher-active" : ""}"${voucherDataAttrs} aria-hidden="true">${ctaInnerHtml}</span>`
           : `<button
               type="button"
               data-action="triggerPromoBannerAction"
@@ -1701,7 +1767,7 @@ import { createPresenceTracker } from "./presence.js";
               ${isVoucherAction ? `aria-pressed="${isBannerVoucherActive ? "true" : "false"}"` : ""}
               class="zwush-promo-cta${isBannerVoucherActive ? " is-voucher-active" : ""}"
             >
-              ${formatPromoCtaInnerHtml(displayCtaText)}
+              ${ctaInnerHtml}
             </button>`
         : "";
 
@@ -1805,9 +1871,12 @@ import { createPresenceTracker } from "./presence.js";
       prefetchedBannersPromise: options.prefetchedBannersPromise,
       prefetchedBannersCurrency: options.prefetchedBannersCurrency,
     });
-    const statsFetch =
-      options.prefetchedStatsPromise ||
-      fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) });
+    const statsFetch = fetchWithRetry("/api/stats/public", {
+      initialPromise: options.prefetchedStatsPromise || null,
+      attempts: 3,
+      timeoutMs: 8500,
+      retryDelays: [750, 1750],
+    });
 
     const canUseCatalogPrefetch =
       activeStoreMode === "hive" &&
@@ -1815,14 +1884,16 @@ import { createPresenceTracker } from "./presence.js";
       String(options.prefetchedCatalogCurrency || "").toUpperCase() === reqCurrency &&
       String(options.prefetchedCatalogVoucher || "") === reqVoucher;
 
-    const catalogFetch = canUseCatalogPrefetch
-      ? options.prefetchedCatalogPromise
-      : fetch(
-          activeStoreMode === "minecoins"
-            ? `/api/catalog/minecoins?${catalogParams.toString()}`
-            : `/api/catalog?${catalogParams.toString()}`,
-          { signal: AbortSignal.timeout(8000) }
-        );
+    const catalogUrl =
+      activeStoreMode === "minecoins"
+        ? `/api/catalog/minecoins?${catalogParams.toString()}`
+        : `/api/catalog?${catalogParams.toString()}`;
+    const catalogFetch = fetchWithRetry(catalogUrl, {
+      initialPromise: canUseCatalogPrefetch ? options.prefetchedCatalogPromise : null,
+      attempts: 3,
+      timeoutMs: 9000,
+      retryDelays: [750, 1750],
+    });
 
     const [catRes, statsRes] = await Promise.allSettled([
       catalogFetch,
@@ -2378,6 +2449,11 @@ import { createPresenceTracker } from "./presence.js";
       if (el) el.placeholder = tr(key, params);
     };
 
+    const localizedTitle = tr("pageTitle");
+    if (localizedTitle && localizedTitle !== "pageTitle") {
+      document.title = localizedTitle;
+    }
+
     setT("navLinkSteps", "navSteps");
     setT("navLinkCompare", "navCompare");
     setT("mobileNavLinkSteps", "mobileNavSteps");
@@ -2418,7 +2494,13 @@ import { createPresenceTracker } from "./presence.js";
     setT("heroFeat2Desc", "heroFeat2Desc");
     setT("heroFeat3Title", "heroFeat3Title");
     setT("heroFeat3Desc", "heroFeat3Desc", { codes: crossBorderCodes || "MY, SG, CN, KR, JP" });
+    setT("heroCompletedLabel", "heroCompletedLabel");
+    setT("heroTokensLabel", "heroTokensLabel");
     setT("heroEstDeliveryLabel", "heroEstDeliveryLabel");
+    setT("storeModeHelperNote", "storeModeHelperNote");
+    if (typeof refreshNavSpyOffsets === "function") {
+      refreshNavSpyOffsets();
+    }
 
     setT("stepsKicker", "stepsKicker");
     setT("stepsSectionTitle", "stepsTitle");
@@ -2633,7 +2715,12 @@ import { createPresenceTracker } from "./presence.js";
     renderAccountRegionGrid();
 
     try {
-      const res = await (prefetchedConfigPromise || fetch("/api/pricing/config", { signal: AbortSignal.timeout(8000) }));
+      const res = await fetchWithRetry("/api/pricing/config", {
+        initialPromise: prefetchedConfigPromise || null,
+        attempts: 3,
+        timeoutMs: 8500,
+        retryDelays: [750, 1750],
+      });
       if (!res || !res.ok) throw new Error(`HTTP ${res ? res.status : "ERR"}`);
       const data = await res.json();
       if (!data?.success || !data?.config || !Array.isArray(data.config.regions) || data.config.regions.length === 0) {
@@ -3609,7 +3696,9 @@ import { createPresenceTracker } from "./presence.js";
     }
     if (subtitleEl) {
       const customSub = String(activeHiveSaleMeta?.showcaseSubtitle || "").trim();
-      if (customSub) {
+      const customLooksIndonesian =
+        /\b(diskon|dobel|ngasih|lebih\s+murah|potongan|hemat|harga|di\s+zwush|cuma|khusus)\b/i.test(customSub);
+      if (customSub && (activeLang === "id" || !customLooksIndonesian)) {
         subtitleEl.textContent = customSub.replace(/\{pct\}/gi, String(maxEventPct));
       } else {
         subtitleEl.textContent =
@@ -8530,73 +8619,114 @@ import { createPresenceTracker } from "./presence.js";
   // =========================================================================
   // INITIALIZATION & EVENT WIRING
   // =========================================================================
+  let bootstrapInFlight = false;
+  let startupRecoveryBound = false;
+  let lastAutoRecoveryAt = 0;
+
+  function bindStartupAutoRecovery() {
+    if (startupRecoveryBound) return;
+    startupRecoveryBound = true;
+    const maybeRecover = () => {
+      if (document.hidden || bootstrapInFlight) return;
+      const now = Date.now();
+      if (now - lastAutoRecoveryAt < 6000) return;
+      if (storefrontConfigState === "error") {
+        lastAutoRecoveryAt = now;
+        void bootstrapStorefront();
+      } else if (catalogLoadState === "error" && storefrontConfigState === "ready") {
+        lastAutoRecoveryAt = now;
+        void hydrateFromBackend();
+      }
+    };
+    window.addEventListener("online", maybeRecover);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) maybeRecover();
+    });
+  }
+
   async function bootstrapStorefront() {
-    renderCatalog();
+    bindStartupAutoRecovery();
+    if (bootstrapInFlight) return;
+    bootstrapInFlight = true;
 
-    let savedRegionCode = "";
-    let savedLang = "";
     try {
-      savedRegionCode = (localStorage.getItem(REGION_PREF_STORAGE_KEY) || "").trim().toUpperCase();
-      savedLang = (localStorage.getItem(LANG_PREF_STORAGE_KEY) || "").trim().toLowerCase();
-    } catch {}
-    const hasSavedRegion = Boolean(savedRegionCode);
-    const initialDl = parseStorefrontDeepLink(window.location.search);
-    const initialVoucher = !initialDl.hasOrderParam
-      ? initialDl.voucher || loadSessionVoucherCode()
-      : "";
+      if (catalogItems.length === 0) {
+        catalogLoadState = "loading";
+      }
+      renderCatalog();
 
-    // Fire independent startup requests in parallel to eliminate the serial waterfall
-    const configPromise = fetch("/api/pricing/config", { signal: AbortSignal.timeout(8000) }).catch(() => null);
-    const geoPromise = hasSavedRegion
-      ? Promise.resolve(null)
-      : fetch("/api/geo", { signal: AbortSignal.timeout(3000) }).catch(() => null);
-    const statsPromise = fetch("/api/stats/public", { signal: AbortSignal.timeout(8000) }).catch(() => null);
-    const themeConfigPromise = fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }).catch(() => null);
+      let savedRegionCode = "";
+      let savedLang = "";
+      try {
+        savedRegionCode = (localStorage.getItem(REGION_PREF_STORAGE_KEY) || "").trim().toUpperCase();
+        savedLang = (localStorage.getItem(LANG_PREF_STORAGE_KEY) || "").trim().toLowerCase();
+      } catch {}
+      const hasSavedRegion = Boolean(savedRegionCode);
+      const initialDl = parseStorefrontDeepLink(window.location.search);
+      const initialVoucher = !initialDl.hasOrderParam
+        ? initialDl.voucher || loadSessionVoucherCode()
+        : "";
 
-    // Speculatively prefetch IDR catalog & banners for default/ID visitors (reused if region resolves to IDR)
-    let prefetchedCatalogPromise = null;
-    let prefetchedCatalogCurrency = "";
-    let prefetchedBannersPromise = null;
-    let prefetchedBannersCurrency = "";
-    if ((!hasSavedRegion || savedRegionCode === "ID") && activeStoreMode === "hive") {
-      const catParams = new URLSearchParams({ currency: "IDR" });
-      if (initialVoucher) catParams.set("voucher", initialVoucher);
-      prefetchedCatalogCurrency = "IDR";
-      prefetchedCatalogPromise = fetch(`/api/catalog?${catParams.toString()}`, {
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-      prefetchedBannersCurrency = "IDR";
-      prefetchedBannersPromise = fetch("/api/banners?currency=IDR", {
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
+      // Fire independent startup requests in parallel to eliminate the serial waterfall
+      const configPromise = fetch("/api/pricing/config", { signal: AbortSignal.timeout(8500) }).catch(() => null);
+      const geoPromise = hasSavedRegion
+        ? Promise.resolve(null)
+        : fetch("/api/geo", { signal: AbortSignal.timeout(3000) }).catch(() => null);
+      const statsPromise = fetch("/api/stats/public", { signal: AbortSignal.timeout(8500) }).catch(() => null);
+      const themeConfigPromise = fetch("/api/theme/config", { signal: AbortSignal.timeout(5000) }).catch(() => null);
+
+      // Speculatively prefetch IDR catalog & banners for default/ID visitors (reused if region resolves to IDR)
+      let prefetchedCatalogPromise = null;
+      let prefetchedCatalogCurrency = "";
+      let prefetchedBannersPromise = null;
+      let prefetchedBannersCurrency = "";
+      if ((!hasSavedRegion || savedRegionCode === "ID") && activeStoreMode === "hive") {
+        const catParams = new URLSearchParams({ currency: "IDR" });
+        if (initialVoucher) catParams.set("voucher", initialVoucher);
+        prefetchedCatalogCurrency = "IDR";
+        prefetchedCatalogPromise = fetch(`/api/catalog?${catParams.toString()}`, {
+          signal: AbortSignal.timeout(9000),
+        }).catch(() => null);
+        prefetchedBannersCurrency = "IDR";
+        prefetchedBannersPromise = fetch("/api/banners?currency=IDR", {
+          signal: AbortSignal.timeout(8500),
+        }).catch(() => null);
+      }
+
+      if (savedLang && savedLang !== "id" && window.ZWUSH_I18N && typeof window.ZWUSH_I18N.ensureLanguage === "function") {
+        void window.ZWUSH_I18N.ensureLanguage(savedLang);
+      }
+
+      const ok = await loadStorefrontConfigFromCore(configPromise);
+      if (!ok) return;
+      void loadServerThemeConfig(themeConfigPromise);
+
+      await detectBuyerCountryOnLoad(geoPromise);
+      if (initialVoucher) {
+        pendingPrefillVoucherCode = initialVoucher;
+        renderVoucherPrefillBar();
+      }
+
+      await Promise.all([
+        ensureActiveLangLoaded(),
+        hydrateFromBackend({
+          prefetchedStatsPromise: statsPromise,
+          prefetchedCatalogPromise,
+          prefetchedCatalogCurrency,
+          prefetchedCatalogVoucher: initialVoucher,
+          prefetchedBannersPromise,
+          prefetchedBannersCurrency,
+        }),
+        resumeOrderIfAvailable(),
+      ]);
+
+      // Ensure dynamically hydrated widgets (banners, Event Sale, stats, title) use the loaded non-ID locale
+      if (activeLang !== "id") {
+        applyRegionLocalization();
+      }
+    } finally {
+      bootstrapInFlight = false;
     }
-
-    if (savedLang && savedLang !== "id" && window.ZWUSH_I18N && typeof window.ZWUSH_I18N.ensureLanguage === "function") {
-      void window.ZWUSH_I18N.ensureLanguage(savedLang);
-    }
-
-    const ok = await loadStorefrontConfigFromCore(configPromise);
-    if (!ok) return;
-    void loadServerThemeConfig(themeConfigPromise);
-
-    await detectBuyerCountryOnLoad(geoPromise);
-    if (initialVoucher) {
-      pendingPrefillVoucherCode = initialVoucher;
-      renderVoucherPrefillBar();
-    }
-
-    await Promise.all([
-      ensureActiveLangLoaded(),
-      hydrateFromBackend({
-        prefetchedStatsPromise: statsPromise,
-        prefetchedCatalogPromise,
-        prefetchedCatalogCurrency,
-        prefetchedCatalogVoucher: initialVoucher,
-        prefetchedBannersPromise,
-        prefetchedBannersCurrency,
-      }),
-      resumeOrderIfAvailable(),
-    ]);
 
     renderActiveOrderBar();
     const checkoutEl = document.getElementById("checkoutModal");

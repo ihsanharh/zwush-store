@@ -146,7 +146,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./app.min.css?v=20261230j" />
+  <link rel="stylesheet" href="./app.min.css?v=20261230l" />
 </head>
 <body class="antialiased selection:bg-[#2D8CFF] selection:text-[#061638]">
   <canvas id="zwushSeasonalCanvas" aria-hidden="true"></canvas>
@@ -526,7 +526,7 @@
             <div class="zwush-hero-stat-tile">
               <span class="zwush-hero-stat-icon bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">✓</span>
               <div class="min-w-0">
-                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider leading-tight">Transaksi Sukses</div>
+                <div id="heroCompletedLabel" class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider leading-tight">Transaksi Sukses</div>
                 <span id="heroCompletedCount" class="font-mono text-xs sm:text-sm font-extrabold text-emerald-400 block leading-snug">Memuat...</span>
               </div>
             </div>
@@ -534,7 +534,7 @@
             <div class="zwush-hero-stat-tile">
               <span class="zwush-hero-stat-icon bg-sky-500/15 border border-sky-500/30 text-sky-400">★</span>
               <div class="min-w-0">
-                <div class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider leading-tight">Total Gift Token</div>
+                <div id="heroTokensLabel" class="zwush-hero-stat-caption text-[10px] font-mono uppercase tracking-wider leading-tight">Total Gift Token</div>
                 <span id="heroTokensCount" class="font-mono text-xs sm:text-sm font-extrabold text-sky-400 block leading-snug">Memuat...</span>
               </div>
             </div>
@@ -562,7 +562,7 @@
             <span>🪙</span><span>Top Up Minecoins</span>
           </button>
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-400">
+        <p id="storeModeHelperNote" class="text-[11px] sm:text-xs text-slate-400">
           Cara pesan, perbandingan harga, dan katalog otomatis menyesuaikan layanan yang dipilih.
         </p>
       </div>

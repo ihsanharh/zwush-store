@@ -1,12 +1,34 @@
 export function initNavbarScrollAndSpy(onRefreshReady) {
+  const header = document.getElementById("siteHeader");
   const pill = document.getElementById("navGlassPill");
+  const mobileDrawer = document.getElementById("mobileNavDrawer");
   const sections = [
     { sectionEl: document.getElementById("cara-pesan"), linkId: "navLinkSteps", linkEl: document.getElementById("navLinkSteps"), top: 0 },
     { sectionEl: document.getElementById("perbandingan"), linkId: "navLinkCompare", linkEl: document.getElementById("navLinkCompare"), top: 0 },
     { sectionEl: document.getElementById("katalog"), linkId: "navLinkCatalog", linkEl: document.getElementById("navLinkCatalog"), top: 0 },
   ];
 
+  let stickyOffsetPx = 96;
+
+  const syncStickyHeaderOffset = () => {
+    if (!header) return;
+    let totalHeight = 0;
+    const style = window.getComputedStyle(header);
+    totalHeight += (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    for (const child of header.children) {
+      if (child === mobileDrawer) continue;
+      if (child.classList.contains("hidden")) continue;
+      const rect = child.getBoundingClientRect();
+      if (rect.height <= 0) continue;
+      const cs = window.getComputedStyle(child);
+      totalHeight += rect.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }
+    stickyOffsetPx = Math.max(76, Math.ceil(totalHeight + 14));
+    document.documentElement.style.setProperty("--zw-sticky-offset", `${stickyOffsetPx}px`);
+  };
+
   const recomputeOffsets = () => {
+    syncStickyHeaderOffset();
     if (window.innerWidth < 1024) return;
     for (let i = 0; i < sections.length; i++) {
       const s = sections[i];
@@ -25,15 +47,16 @@ export function initNavbarScrollAndSpy(onRefreshReady) {
     ticking = false;
     const y = window.scrollY || window.pageYOffset || 0;
     const scrolled = y > 16;
-    if (pill && scrolled !== lastScrolled) {
+    if (scrolled !== lastScrolled) {
       lastScrolled = scrolled;
-      pill.classList.toggle("is-scrolled", scrolled);
+      if (pill) pill.classList.toggle("is-scrolled", scrolled);
+      if (header) header.classList.toggle("is-scrolled", scrolled);
     }
 
     if (window.innerWidth < 1024) return;
 
     let activeLinkId = "";
-    const marker = y + 150;
+    const marker = y + stickyOffsetPx + 24;
     for (let i = 0; i < sections.length; i++) {
       const s = sections[i];
       if (s.sectionEl && s.top <= marker) {
@@ -58,6 +81,13 @@ export function initNavbarScrollAndSpy(onRefreshReady) {
       requestAnimationFrame(updateNav);
     }
   };
+
+  if (header && typeof ResizeObserver === "function") {
+    const headerRo = new ResizeObserver(() => {
+      syncStickyHeaderOffset();
+    });
+    headerRo.observe(header);
+  }
 
   let resizeTimer = null;
   window.addEventListener("scroll", onScroll, { passive: true });

@@ -1714,16 +1714,70 @@ header#siteHeader {
   position: sticky;
   top: 0;
   z-index: 40;
+  isolation: isolate;
+}
+header#siteHeader::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -10px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--zw-bg-page) 0%,
+    var(--zw-bg-page) 62%,
+    rgba(17, 19, 24, 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+html[data-theme="light"] header#siteHeader::before {
+  background: linear-gradient(
+    180deg,
+    var(--zw-bg-page) 0%,
+    var(--zw-bg-page) 62%,
+    rgba(245, 246, 248, 0) 100%
+  );
+}
+header#siteHeader.is-scrolled::before {
+  opacity: 0.96;
 }
 
-/* Dark Charcoal Surface Mapping */
+/* Anchor scroll offset matching live sticky header + floating notice bars */
+#top,
+#cara-pesan,
+#perbandingan,
+#promoBannerSection,
+#hiveSaleShowcaseSection,
+#katalog {
+  scroll-margin-top: var(--zw-sticky-offset, 8.5rem);
+}
+
+/* Crisp opaque surfaces on sticky navbar & floating notice bars (zero bleed-through) */
 html[data-theme="dark"] .zwush-nav-pill {
-  background: rgba(24, 27, 34, 0.88) !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
+  background: rgba(22, 25, 32, 0.95) !important;
+  backdrop-filter: blur(14px) saturate(1.18);
+  -webkit-backdrop-filter: blur(14px) saturate(1.18);
+  border-color: rgba(255, 255, 255, 0.11) !important;
 }
 html[data-theme="dark"] .zwush-nav-pill.is-scrolled {
-  background: rgba(17, 19, 24, 0.94) !important;
-  border-color: rgba(254, 205, 53, 0.24) !important;
+  background: rgba(17, 19, 24, 0.98) !important;
+  border-color: rgba(254, 205, 53, 0.28) !important;
+}
+html[data-theme="light"] .zwush-nav-pill {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(14px) saturate(1.18);
+  -webkit-backdrop-filter: blur(14px) saturate(1.18);
+}
+html[data-theme="light"] .zwush-nav-pill.is-scrolled {
+  background: rgba(255, 255, 255, 0.985) !important;
+}
+#regionNoticeBar,
+#maintenanceNoticeBar,
+#activeOrderBar,
+#voucherPrefillBar {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 html[data-theme="dark"] .nav-pill-link.is-active {
   color: #FFFFFF !important;
