@@ -612,10 +612,56 @@ import { createPresenceTracker } from "./presence.js";
     }
   }
 
+  const PROMO_AUTO_MS = 5000;
+  const PROMO_CLONE_COUNT = 2;
   let promoBanners = [];
   let activePromoIndex = 0;
+  let promoVirtualIndex = 0;
   let promoAutoTimer = null;
+  let promoTransitionFallbackTimer = null;
+  let promoIsTransitioning = false;
+  let promoIsHoverPaused = false;
+  let promoDragMoved = false;
   let promoControlsBound = false;
+  let promoResizeObserver = null;
+
+  function prefersReducedPromoMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch {
+      return false;
+    }
+  }
+
+  function getPromoPeekMetrics() {
+    const viewport = document.getElementById("promoCarouselViewport");
+    const vpWidth = viewport?.clientWidth || Math.min(window.innerWidth || 1024, 1152);
+    const isMulti = promoBanners.length > 1;
+    if (!isMulti) {
+      return { isMulti: false, vpWidth, slideWidth: vpWidth, gap: 0, centerOffset: 0 };
+    }
+    let slideWidth;
+    let gap;
+    if (vpWidth < 640) {
+      slideWidth = Math.round(vpWidth * 0.86);
+      gap = 10;
+    } else if (vpWidth < 1024) {
+      slideWidth = Math.round(vpWidth * 0.76);
+      gap = 14;
+    } else {
+      slideWidth = Math.min(680, Math.round(vpWidth * 0.64));
+      gap = 16;
+    }
+    const centerOffset = (vpWidth - slideWidth) / 2;
+    return { isMulti: true, vpWidth, slideWidth, gap, centerOffset };
+  }
+
+  function setPromoPausedClass(paused) {
+    const card = document.getElementById("promoBannerCard");
+    if (card) {
+      card.classList.toggle("is-paused", Boolean(paused));
+    }
+  }
 
   function stopPromoAutoAdvance() {
     if (promoAutoTimer) {
@@ -626,45 +672,264 @@ import { createPresenceTracker } from "./presence.js";
 
   function startPromoAutoAdvance() {
     stopPromoAutoAdvance();
-    if (promoBanners.length <= 1) return;
+    if (promoBanners.length <= 1 || promoIsHoverPaused || prefersReducedPromoMotion()) {
+      setPromoPausedClass(true);
+      return;
+    }
+    setPromoPausedClass(false);
     promoAutoTimer = setInterval(() => {
-      if (!document.hidden) {
-        goToPromoSlide(activePromoIndex + 1);
+      if (!document.hidden && !promoIsHoverPaused) {
+        stepPromoSlide(1, { announce: false, restartAuto: false });
       }
-    }, 5500);
+    }, PROMO_AUTO_MS);
+  }
+
+  function updatePromoDots(animateProgress = true) {
+    const reduced = prefersReducedPromoMotion();
+    const shouldAnimate = Boolean(animateProgress && !reduced && promoBanners.length > 1);
+    document.querySelectorAll("[data-promo-dot]").forEach((dot) => {
+      const idx = Number(dot.getAttribute("data-promo-dot"));
+      const isActive = idx === activePromoIndex;
+      dot.setAttribute("aria-current", isActive ? "true" : "false");
+      const trackPill = dot.querySelector("[data-promo-dot-pill]");
+      if (!trackPill) return;
+      if (isActive) {
+        trackPill.innerHTML = `<span class="zwush-peek-dot-fill${shouldAnimate ? " is-auto" : ""}"></span>`;
+      } else {
+        trackPill.innerHTML = "";
+      }
+    });
+  }
+
+  function announcePromoSlideStatus() {
+    const statusEl = document.getElementById("promoCarouselStatus");
+    if (!statusEl || promoBanners.length <= 1) return;
+    const banner = promoBanners[activePromoIndex];
+    const titlePart = banner?.title ? `: ${banner.title}` : "";
+    statusEl.textContent = `Slide ${activePromoIndex + 1} / ${promoBanners.length}${titlePart}`;
+  }
+
+  function applyPromoTrackTransform(animate = false, extraOffsetPx = 0) {
+    const track = document.getElementById("promoCarouselTrack");
+    if (!track) return;
+    const slides = track.querySelectorAll(".zwush-promo-slide");
+    const metrics = getPromoPeekMetrics();
+
+    if (!metrics.isMulti) {
+      track.style.gap = "0px";
+      track.classList.remove("is-animating");
+      track.style.transform = "translate3d(0px, 0, 0)";
+      slides.forEach((slide) => {
+        slide.style.width = "";
+        slide.classList.add("is-active");
+      });
+      return;
+    }
+
+    track.style.gap = `${metrics.gap}px`;
+    slides.forEach((slide) => {
+      slide.style.width = `${metrics.slideWidth}px`;
+      const vi = Number(slide.getAttribute("data-promo-vi"));
+      const isActive = vi === promoVirtualIndex;
+      slide.classList.toggle("is-active", isActive);
+    });
+    track.classList.toggle("is-animating", Boolean(animate && !prefersReducedPromoMotion()));
+    const x = metrics.centerOffset - promoVirtualIndex * (metrics.slideWidth + metrics.gap) + extraOffsetPx;
+    track.style.transform = `translate3d(${x}px, 0, 0)`;
+  }
+
+  function normalizePromoClonePosition() {
+    if (promoTransitionFallbackTimer) {
+      clearTimeout(promoTransitionFallbackTimer);
+      promoTransitionFallbackTimer = null;
+    }
+    promoIsTransitioning = false;
+    const n = promoBanners.length;
+    if (n <= 1) return;
+
+    let jumped = false;
+    while (promoVirtualIndex >= PROMO_CLONE_COUNT + n) {
+      promoVirtualIndex -= n;
+      jumped = true;
+    }
+    while (promoVirtualIndex < PROMO_CLONE_COUNT) {
+      promoVirtualIndex += n;
+      jumped = true;
+    }
+    if (!jumped) return;
+
+    const track = document.getElementById("promoCarouselTrack");
+    if (!track) return;
+    track.classList.remove("is-animating");
+    track.classList.add("no-slide-anim");
+    applyPromoTrackTransform(false, 0);
+    void track.offsetWidth;
+    track.classList.remove("no-slide-anim");
   }
 
   function bindPromoCarouselGestures() {
     if (promoControlsBound) return;
     const viewport = document.getElementById("promoCarouselViewport");
-    const section = document.getElementById("promoBannerSection");
-    if (!viewport || !section) return;
+    const track = document.getElementById("promoCarouselTrack");
+    const card = document.getElementById("promoBannerCard");
+    if (!viewport || !track || !card) return;
     promoControlsBound = true;
 
-    let touchStartX = 0;
-    viewport.addEventListener(
-      "touchstart",
-      (e) => {
-        touchStartX = e.changedTouches?.[0]?.clientX || 0;
-        stopPromoAutoAdvance();
-      },
-      { passive: true }
-    );
-    viewport.addEventListener(
-      "touchend",
-      (e) => {
-        const dx = (e.changedTouches?.[0]?.clientX || 0) - touchStartX;
-        if (Math.abs(dx) > 40) {
-          stepPromoSlide(dx < 0 ? 1 : -1);
-        } else {
-          startPromoAutoAdvance();
-        }
-      },
-      { passive: true }
-    );
+    track.addEventListener("transitionend", (e) => {
+      if (e.target !== track || e.propertyName !== "transform") return;
+      normalizePromoClonePosition();
+    });
 
-    section.addEventListener("mouseenter", stopPromoAutoAdvance);
-    section.addEventListener("mouseleave", startPromoAutoAdvance);
+    // Click handler for active slide (trigger promo action) & neighbor peeking slides (advance smoothly)
+    track.addEventListener("click", (e) => {
+      if (promoDragMoved) return;
+      if (e.target.closest("button")) return;
+      const slideEl = e.target.closest(".zwush-promo-slide");
+      if (!slideEl) return;
+
+      const n = promoBanners.length;
+      if (n > 1) {
+        const vi = Number(slideEl.getAttribute("data-promo-vi"));
+        if (vi !== promoVirtualIndex) {
+          stepPromoSlide(vi > promoVirtualIndex ? 1 : -1, { announce: true, restartAuto: true });
+          return;
+        }
+      }
+
+      const ri = Number(slideEl.getAttribute("data-promo-ri"));
+      const banner = promoBanners[ri];
+      if (banner && banner.actionType && banner.actionType !== "NONE") {
+        triggerPromoBannerAction(ri);
+      }
+    });
+
+    // Unified Pointer drag / swipe with vertical-scroll intent preservation
+    let activePointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let lastDx = 0;
+    let lockedHorizontal = false;
+    let abortedVertical = false;
+
+    viewport.addEventListener("pointerdown", (e) => {
+      if (promoBanners.length <= 1) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.target.closest("button")) return;
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastDx = 0;
+      lockedHorizontal = false;
+      abortedVertical = false;
+      promoDragMoved = false;
+    });
+
+    viewport.addEventListener("pointermove", (e) => {
+      if (activePointerId === null || e.pointerId !== activePointerId || abortedVertical) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (!lockedHorizontal) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+          abortedVertical = true;
+          activePointerId = null;
+          return;
+        }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          lockedHorizontal = true;
+          promoDragMoved = true;
+          stopPromoAutoAdvance();
+          setPromoPausedClass(true);
+          if (promoIsTransitioning) {
+            normalizePromoClonePosition();
+          }
+          try {
+            viewport.setPointerCapture(e.pointerId);
+          } catch {}
+        } else {
+          return;
+        }
+      }
+
+      lastDx = dx;
+      applyPromoTrackTransform(false, dx);
+    });
+
+    const finishDrag = (e) => {
+      if (activePointerId === null || (e && e.pointerId !== activePointerId)) return;
+      const wasHorizontal = lockedHorizontal;
+      const dx = lastDx;
+      activePointerId = null;
+      lockedHorizontal = false;
+      abortedVertical = false;
+
+      if (!wasHorizontal) return;
+
+      if (dx < -42) {
+        stepPromoSlide(1, { announce: true, restartAuto: true });
+      } else if (dx > 42) {
+        stepPromoSlide(-1, { announce: true, restartAuto: true });
+      } else {
+        applyPromoTrackTransform(true, 0);
+        startPromoAutoAdvance();
+      }
+
+      setTimeout(() => {
+        promoDragMoved = false;
+      }, 60);
+    };
+
+    viewport.addEventListener("pointerup", finishDrag);
+    viewport.addEventListener("pointercancel", finishDrag);
+
+    // Pause auto-swipe on desktop hover or keyboard focus inside carousel
+    card.addEventListener("mouseenter", () => {
+      promoIsHoverPaused = true;
+      setPromoPausedClass(true);
+      stopPromoAutoAdvance();
+    });
+    card.addEventListener("mouseleave", () => {
+      promoIsHoverPaused = false;
+      updatePromoDots(true);
+      startPromoAutoAdvance();
+    });
+    card.addEventListener("focusin", () => {
+      promoIsHoverPaused = true;
+      setPromoPausedClass(true);
+      stopPromoAutoAdvance();
+    });
+    card.addEventListener("focusout", (e) => {
+      if (!card.contains(e.relatedTarget)) {
+        promoIsHoverPaused = false;
+        updatePromoDots(true);
+        startPromoAutoAdvance();
+      }
+    });
+
+    // Keep centering crisp on viewport resize / orientation change
+    if (typeof ResizeObserver === "function") {
+      promoResizeObserver = new ResizeObserver(() => {
+        if (promoBanners.length > 0) {
+          applyPromoTrackTransform(false, 0);
+        }
+      });
+      promoResizeObserver.observe(viewport);
+    } else {
+      window.addEventListener(
+        "resize",
+        () => {
+          if (promoBanners.length > 0) applyPromoTrackTransform(false, 0);
+        },
+        { passive: true }
+      );
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && promoBanners.length > 1) {
+        normalizePromoClonePosition();
+        applyPromoTrackTransform(false, 0);
+      }
+    });
   }
 
   let promoBannerSeq = 0;
@@ -700,40 +965,64 @@ import { createPresenceTracker } from "./presence.js";
     renderPromoCarousel();
   }
 
-  function applyPromoTrackTransform() {
-    const track = document.getElementById("promoCarouselTrack");
-    if (track) {
-      track.style.transform = `translate3d(-${activePromoIndex * 100}%, 0, 0)`;
-      track.querySelectorAll(".zwush-promo-slide").forEach((slide, idx) => {
-        const isActive = idx === activePromoIndex;
-        slide.classList.toggle("is-active", isActive);
-        slide.setAttribute("aria-hidden", isActive ? "false" : "true");
-      });
-    }
-    document.querySelectorAll("[data-promo-dot]").forEach((dot) => {
-      const idx = Number(dot.getAttribute("data-promo-dot"));
-      const isActive = idx === activePromoIndex;
-      dot.setAttribute("aria-current", isActive ? "true" : "false");
-      const pill = dot.querySelector("[data-promo-dot-pill]");
-      if (pill) {
-        pill.className = isActive
-          ? "block h-2 w-6 rounded-full bg-[#2D8CFF] transition-all"
-          : "block h-2 w-2 rounded-full bg-slate-500/50 group-hover:bg-slate-400 transition-all";
-      }
-    });
-  }
+  function stepPromoSlide(delta, options = {}) {
+    const n = promoBanners.length;
+    if (n <= 1 || !delta) return;
+    const announce = options.announce !== false;
+    const restartAuto = options.restartAuto !== false;
 
-  function goToPromoSlide(idx, restartAuto = false) {
-    if (promoBanners.length === 0) return;
-    activePromoIndex = ((idx % promoBanners.length) + promoBanners.length) % promoBanners.length;
-    applyPromoTrackTransform();
+    if (promoIsTransitioning) {
+      normalizePromoClonePosition();
+    }
+
+    const reduced = prefersReducedPromoMotion();
+    promoVirtualIndex += delta;
+    activePromoIndex = (((promoVirtualIndex - PROMO_CLONE_COUNT) % n) + n) % n;
+
+    if (reduced) {
+      promoVirtualIndex = PROMO_CLONE_COUNT + activePromoIndex;
+      applyPromoTrackTransform(false, 0);
+    } else {
+      promoIsTransitioning = true;
+      applyPromoTrackTransform(true, 0);
+      if (promoTransitionFallbackTimer) clearTimeout(promoTransitionFallbackTimer);
+      promoTransitionFallbackTimer = setTimeout(() => {
+        normalizePromoClonePosition();
+      }, 560);
+    }
+
+    updatePromoDots(!promoIsHoverPaused);
+    if (announce) {
+      announcePromoSlideStatus();
+    }
     if (restartAuto) {
       startPromoAutoAdvance();
     }
   }
 
-  function stepPromoSlide(delta) {
-    goToPromoSlide(activePromoIndex + delta, true);
+  function goToPromoSlide(idx, restartAuto = false) {
+    const n = promoBanners.length;
+    if (n === 0) return;
+    const targetReal = ((idx % n) + n) % n;
+    if (n === 1) {
+      activePromoIndex = 0;
+      promoVirtualIndex = 0;
+      applyPromoTrackTransform(false, 0);
+      return;
+    }
+    if (targetReal === activePromoIndex) {
+      if (restartAuto) startPromoAutoAdvance();
+      return;
+    }
+
+    // Prefer seamless forward wrap when going from last slide to first
+    let delta = targetReal - activePromoIndex;
+    if (activePromoIndex === n - 1 && targetReal === 0) {
+      delta = 1;
+    } else if (activePromoIndex === 0 && targetReal === n - 1) {
+      delta = -1;
+    }
+    stepPromoSlide(delta, { announce: true, restartAuto });
   }
 
   function scrollToHiveSaleShowcase() {
@@ -1157,13 +1446,15 @@ import { createPresenceTracker } from "./presence.js";
 
   function renderPromoCarousel() {
     const section = document.getElementById("promoBannerSection");
+    const cardShell = document.getElementById("promoBannerCard");
     const track = document.getElementById("promoCarouselTrack");
     const prevBtn = document.getElementById("promoPrevBtn");
     const nextBtn = document.getElementById("promoNextBtn");
     const dotsEl = document.getElementById("promoCarouselDots");
     if (!section || !track) return;
 
-    if (promoBanners.length === 0) {
+    const total = promoBanners.length;
+    if (total === 0) {
       section.classList.add("hidden");
       stopPromoAutoAdvance();
       return;
@@ -1172,204 +1463,227 @@ import { createPresenceTracker } from "./presence.js";
     section.classList.remove("hidden");
     bindPromoCarouselGestures();
 
+    const multi = total > 1;
+    if (cardShell) {
+      cardShell.classList.toggle("is-multi", multi);
+    }
+
+    if (activePromoIndex >= total || activePromoIndex < 0) {
+      activePromoIndex = 0;
+    }
+    promoIsTransitioning = false;
+    if (promoTransitionFallbackTimer) {
+      clearTimeout(promoTransitionFallbackTimer);
+      promoTransitionFallbackTimer = null;
+    }
+    promoVirtualIndex = multi ? PROMO_CLONE_COUNT + activePromoIndex : 0;
+
     const activeCur = String(activeRegion?.currency || storefrontConfig?.supportedCurrencies?.[0] || "IDR").toUpperCase();
-    const pad = (n) => String(n).padStart(2, "0");
-    track.innerHTML = promoBanners
-      .map((b, idx) => {
-        const matchedCatalogItem = b.item
-          ? catalogItems.find((ci) => ci.name.toLowerCase() === String(b.item.name || "").toLowerCase()) || null
+
+    const buildSlideHtml = (b, realIdx, virtualIdx, isClone) => {
+      const matchedCatalogItem = b.item
+        ? catalogItems.find((ci) => ci.name.toLowerCase() === String(b.item.name || "").toLowerCase()) || null
+        : null;
+      const catalogHasCurrentCurrency =
+        matchedCatalogItem &&
+        matchedCatalogItem.pricing &&
+        String(matchedCatalogItem.pricing.currency || "").toUpperCase() === activeCur;
+      const bannerPricing =
+        b.item && b.item.pricing && String(b.item.pricing.currency || "").toUpperCase() === activeCur
+          ? b.item.pricing
           : null;
-        const catalogHasCurrentCurrency =
-          matchedCatalogItem &&
-          matchedCatalogItem.pricing &&
-          String(matchedCatalogItem.pricing.currency || "").toUpperCase() === activeCur;
-        const bannerPricing =
-          b.item && b.item.pricing && String(b.item.pricing.currency || "").toUpperCase() === activeCur
-            ? b.item.pricing
-            : null;
-        const linkedItem = b.item
-          ? {
-              id: matchedCatalogItem?.id || b.item.id,
-              name: matchedCatalogItem?.name || b.item.name,
-              price: Number(b.item.rupiahPrice ?? matchedCatalogItem?.price) || 0,
-              pricing: bannerPricing || (catalogHasCurrentCurrency ? matchedCatalogItem.pricing : b.item.pricing || matchedCatalogItem?.pricing || null),
-              coins: matchedCatalogItem?.coins || `${Number(b.item.minecoins || 0).toLocaleString(getActiveLocale())} Minecoins`,
+      const linkedItem = b.item
+        ? {
+            id: matchedCatalogItem?.id || b.item.id,
+            name: matchedCatalogItem?.name || b.item.name,
+            price: Number(b.item.rupiahPrice ?? matchedCatalogItem?.price) || 0,
+            pricing:
+              bannerPricing ||
+              (catalogHasCurrentCurrency
+                ? matchedCatalogItem.pricing
+                : b.item.pricing || matchedCatalogItem?.pricing || null),
+          }
+        : null;
+
+      let priceRowHtml = "";
+      const lp = linkedItem && linkedItem.pricing ? linkedItem.pricing : null;
+      if (linkedItem && lp && lp.storePriceDisplay > 0) {
+        const officialFormatted = formatServerMoney(lp.officialTotalDisplay, lp.currency);
+        const storeFormatted = formatServerMoney(lp.storePriceDisplay, lp.currency);
+        const savePct = Number(lp.storeDiscountPercent) || 0;
+        priceRowHtml = `
+          <div class="zwush-peek-price-row">
+            <span class="zwush-peek-price">${storeFormatted}</span>
+            ${
+              savePct > 0
+                ? `<span class="zwush-peek-old-price">${officialFormatted}</span>
+                   <span class="zwush-peek-save">-${savePct}%</span>`
+                : ""
             }
-          : null;
-
-        let priceBlockHtml = "";
-        const lp = linkedItem && linkedItem.pricing ? linkedItem.pricing : null;
-        if (linkedItem && lp && lp.storePriceDisplay > 0) {
-          const officialFormatted = formatServerMoney(lp.officialTotalDisplay, lp.currency);
-          const storeFormatted = formatServerMoney(lp.storePriceDisplay, lp.currency);
-          const savePct = Number(lp.storeDiscountPercent) || 0;
-          priceBlockHtml = `
-            <div class="pt-2 border-t border-[#15284D] space-y-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[10px] text-slate-500">${escapeHtml(tr("storeWord"))}</span>
-                ${
-                  savePct > 0
-                    ? `<span class="font-mono text-xs text-slate-500 line-through">${officialFormatted}</span>
-                       <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[10px] font-extrabold text-emerald-300 leading-none">-${savePct}%</span>`
-                    : ""
-                }
-                <span class="text-[11px] text-slate-400">• ${escapeHtml(linkedItem.coins)}</span>
-              </div>
-              <div class="font-mono text-lg sm:text-xl font-black text-emerald-400">${storeFormatted}</div>
-            </div>
-          `;
-        } else if (linkedItem && linkedItem.price > 0) {
-          priceBlockHtml = `
-            <div class="pt-2 border-t border-[#15284D] space-y-1">
-              <div class="text-[11px] text-slate-400">${escapeHtml(linkedItem.coins)}</div>
-              <div class="font-mono text-lg sm:text-xl font-black text-emerald-400">${formatIdrExact(linkedItem.price)}</div>
-            </div>
-          `;
-        }
-
-        const hasAction = b.actionType && b.actionType !== "NONE";
-        const defaultCta =
-          b.actionType === "EVENT_SALE"
-            ? tr("promoCtaEventSale")
-            : b.actionType === "CATEGORY"
-            ? tr("promoCtaCategory")
-            : b.actionType === "VOUCHER"
-            ? tr("promoCtaVoucher")
-            : b.actionType === "URL"
-            ? tr("promoCtaUrl")
-            : tr("promoCtaItem");
-        const ctaText = b.ctaLabel || defaultCta;
-        const isActiveSlide = idx === activePromoIndex;
-        const bannerCountdown = b.countdown && b.countdown.endsAt ? b.countdown : null;
-        const bannerCountdownKind = bannerCountdown?.kind === "SEASONAL" ? "SEASONAL" : "EVENT_SALE";
-        const cdParts = bannerCountdown ? getCountdownParts(bannerCountdown.endsAt) : null;
-        const showBannerClock = Boolean(
-          bannerCountdown && cdParts && (!cdParts.expired || bannerCountdownKind === "SEASONAL")
-        );
-        const isSaleClock = bannerCountdownKind === "EVENT_SALE";
-        const dropInfo = !isSaleClock && bannerCountdown ? classifyDropKind(bannerCountdown.label) : null;
-        const isSeasonalClock = Boolean(dropInfo && dropInfo.type === "seasonal");
-        const pillVariantCls = isSaleClock
-          ? " zwush-drop-pill-img-sale"
-          : isSeasonalClock
-          ? " zwush-drop-pill-img-seasonal"
-          : "";
-        const clockVariantCls = isSaleClock
-          ? " zwush-drop-clock-sale"
-          : isSeasonalClock
-          ? " zwush-drop-clock-seasonal"
-          : "";
-        const dotVariantCls = isSaleClock
-          ? " zwush-pulse-dot-sale"
-          : isSeasonalClock
-          ? " zwush-pulse-dot-seasonal"
-          : "";
-        const pillLabelText = isSaleClock
-          ? `⚡ ${escapeHtml(tr("dropLabelEventSale"))}`
-          : escapeHtml(dropInfo ? dropInfo.label : tr("dropLabelLimited"));
-        const clockRightLabel = isSaleClock
-          ? escapeHtml(bannerCountdown?.label || "")
-          : escapeHtml(dropInfo ? dropInfo.label : "");
-
-        const bannerImgPillHtml = showBannerClock
-          ? `<div class="zwush-drop-pill-img${pillVariantCls}">
-              <span class="zwush-pulse-dot${dotVariantCls}"></span>
-              <span>${pillLabelText}</span>
-            </div>`
-          : "";
-
-        const bannerClockHtml = showBannerClock
-          ? `<div
-              data-countdown-blocks="${escapeHtml(bannerCountdown.endsAt)}"
-              data-countdown-kind="${bannerCountdownKind}"
-              class="zwush-drop-clock${clockVariantCls}${cdParts.urgent ? " zwush-cd-urgent" : ""}"
-            >
-              <div class="zwush-drop-clock-head">
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="zwush-pulse-dot${dotVariantCls}"></span>
-                  <span>${escapeHtml(tr("dropEndsInHeader"))}</span>
-                </span>
-                ${clockRightLabel ? `<span class="opacity-90">${clockRightLabel}</span>` : ""}
-              </div>
-              <div class="zwush-drop-clock-grid${cdParts.expired ? " hidden" : ""}">
-                <div class="zwush-drop-digit">
-                  <span class="zwush-drop-digit-val js-cd-d">${pad(cdParts.days)}</span>
-                  <span class="zwush-drop-digit-unit">${escapeHtml(tr("unitDaysShort"))}</span>
-                </div>
-                <div class="zwush-drop-digit">
-                  <span class="zwush-drop-digit-val js-cd-h">${pad(cdParts.hours)}</span>
-                  <span class="zwush-drop-digit-unit">${escapeHtml(tr("unitHoursShort"))}</span>
-                </div>
-                <div class="zwush-drop-digit">
-                  <span class="zwush-drop-digit-val js-cd-m">${pad(cdParts.minutes)}</span>
-                  <span class="zwush-drop-digit-unit">${escapeHtml(tr("unitMinsShort"))}</span>
-                </div>
-                <div class="zwush-drop-digit">
-                  <span class="zwush-drop-digit-val js-cd-s">${pad(cdParts.seconds)}</span>
-                  <span class="zwush-drop-digit-unit">${escapeHtml(tr("unitSecsShort"))}</span>
-                </div>
-              </div>
-              <div class="js-cd-ending-soon${cdParts.expired ? "" : " hidden"} font-mono text-xs font-extrabold text-center py-1">${escapeHtml(tr("countdownEndingSoon"))}</div>
-            </div>`
-          : "";
-
-        return `
-          <div class="zwush-promo-slide grid grid-cols-1 md:grid-cols-12 items-stretch${isActiveSlide ? " is-active" : ""}" aria-hidden="${isActiveSlide ? "false" : "true"}">
-            <div class="md:col-span-7 min-w-0 relative aspect-video md:aspect-auto md:min-h-[240px] bg-[#050D1E] overflow-hidden">
-              ${bannerImgPillHtml}
-              <img
-                src="${escapeHtml(b.imageUrl)}"
-                alt="${escapeHtml(b.title)}"
-                loading="lazy"
-                decoding="async"
-                ${isActiveSlide ? "" : 'fetchpriority="low"'}
-                width="640"
-                height="360"
-                class="block w-full h-full object-cover"
-              />
-            </div>
-            <div class="md:col-span-5 min-w-0 p-4 sm:p-6 flex flex-col justify-between gap-3 bg-[#0C1A35]">
-              <div class="space-y-2.5 min-w-0">
-                ${
-                  b.badge
-                    ? `<div class="flex flex-wrap items-center gap-1.5">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#2D8CFF]/15 border border-[#2D8CFF]/35 font-mono text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">${escapeHtml(b.badge)}</span>
-                      </div>`
-                    : ""
-                }
-                <h3 class="font-black text-lg sm:text-xl text-white leading-snug">${escapeHtml(b.title)}</h3>
-                ${
-                  b.subtitle
-                    ? `<p class="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-3">${escapeHtml(b.subtitle)}</p>`
-                    : ""
-                }
-                ${bannerClockHtml}
-              </div>
-
-              <div class="space-y-3">
-                ${priceBlockHtml}
-                <div class="js-promo-voucher-toast hidden text-[11px] font-bold text-emerald-400"></div>
-                ${
-                  hasAction
-                    ? `<button
-                        type="button"
-                        data-action="triggerPromoBannerAction"
-                        data-arg="${idx}"
-                        class="w-full py-2.5 px-4 rounded-xl bg-[#16A34A] hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-sm transition-colors"
-                      >
-                        ${escapeHtml(ctaText)}
-                      </button>`
-                    : ""
-                }
-              </div>
-            </div>
           </div>
         `;
-      })
+      } else if (linkedItem && linkedItem.price > 0) {
+        priceRowHtml = `
+          <div class="zwush-peek-price-row">
+            <span class="zwush-peek-price">${formatIdrExact(linkedItem.price)}</span>
+          </div>
+        `;
+      }
+
+      const hasAction = Boolean(b.actionType && b.actionType !== "NONE");
+      const defaultCta =
+        b.actionType === "EVENT_SALE"
+          ? tr("promoCtaEventSale")
+          : b.actionType === "CATEGORY"
+          ? tr("promoCtaCategory")
+          : b.actionType === "VOUCHER"
+          ? tr("promoCtaVoucher")
+          : b.actionType === "URL"
+          ? tr("promoCtaUrl")
+          : tr("promoCtaItem");
+      const ctaText = String(b.ctaLabel || defaultCta || "").trim();
+      const titleText = String(b.title || "").trim();
+      const subtitleText = String(b.subtitle || "").trim();
+      const badgeText = String(b.badge || "").trim();
+
+      const bannerCountdown = b.countdown && b.countdown.endsAt ? b.countdown : null;
+      const bannerCountdownKind = bannerCountdown?.kind === "SEASONAL" ? "SEASONAL" : "EVENT_SALE";
+      const cdParts = bannerCountdown ? getCountdownParts(bannerCountdown.endsAt) : null;
+      const showBannerClock = Boolean(
+        bannerCountdown && cdParts && (!cdParts.expired || bannerCountdownKind === "SEASONAL")
+      );
+      const isSaleClock = bannerCountdownKind === "EVENT_SALE";
+      const dropInfo = !isSaleClock && bannerCountdown ? classifyDropKind(bannerCountdown.label) : null;
+      const isSeasonalClock = Boolean(dropInfo && dropInfo.type === "seasonal");
+
+      const pillVariantCls = isSaleClock
+        ? " zwush-peek-pill-sale"
+        : isSeasonalClock
+        ? " zwush-peek-pill-seasonal"
+        : " zwush-peek-pill-limited";
+      const dotVariantCls = isSaleClock
+        ? " zwush-pulse-dot-sale"
+        : isSeasonalClock
+        ? " zwush-pulse-dot-seasonal"
+        : "";
+      const pillLabelText = badgeText
+        ? escapeHtml(badgeText)
+        : isSaleClock
+        ? escapeHtml(tr("dropLabelEventSale"))
+        : escapeHtml(dropInfo ? dropInfo.label : tr("dropLabelLimited"));
+
+      let topPillHtml = "";
+      if (showBannerClock) {
+        const cdFormatted = formatCountdownRemaining(bannerCountdown.endsAt, bannerCountdownKind, "compact");
+        topPillHtml = `
+          <div class="zwush-peek-pill${pillVariantCls}${cdParts.urgent ? " zwush-cd-urgent" : ""}">
+            <span class="zwush-pulse-dot${dotVariantCls}" aria-hidden="true"></span>
+            <span class="truncate uppercase">${pillLabelText}</span>
+            ${
+              cdFormatted
+                ? `<span class="zwush-peek-pill-sep" aria-hidden="true">•</span>
+                   <time
+                     class="zwush-peek-pill-cd"
+                     datetime="${escapeHtml(bannerCountdown.endsAt)}"
+                     data-countdown-ends="${escapeHtml(bannerCountdown.endsAt)}"
+                     data-countdown-kind="${bannerCountdownKind}"
+                     data-countdown-style="compact"
+                     data-countdown-urgent-closest=".zwush-peek-pill"
+                   >${escapeHtml(cdFormatted)}</time>`
+                : ""
+            }
+          </div>
+        `;
+      } else if (badgeText) {
+        topPillHtml = `
+          <div class="zwush-peek-pill">
+            <span class="truncate uppercase">${escapeHtml(badgeText)}</span>
+          </div>
+        `;
+      }
+
+      const showScrim = Boolean(titleText || priceRowHtml || hasAction);
+      const isInitialActive = !isClone && realIdx === activePromoIndex;
+      const voucherToastHtml =
+        String(b.actionType || "").toUpperCase() === "VOUCHER"
+          ? `<div class="js-promo-voucher-toast zwush-peek-voucher-toast hidden"></div>`
+          : "";
+
+      const ctaHtml = hasAction
+        ? isClone
+          ? `<span class="zwush-promo-cta" aria-hidden="true"><span>${escapeHtml(ctaText)}</span><span>→</span></span>`
+          : `<button
+              type="button"
+              data-action="triggerPromoBannerAction"
+              data-arg="${realIdx}"
+              aria-label="${escapeHtml(ctaText)}${titleText ? ` — ${escapeHtml(titleText)}` : ""}"
+              class="zwush-promo-cta"
+            >
+              <span>${escapeHtml(ctaText)}</span>
+              <span aria-hidden="true">→</span>
+            </button>`
+        : "";
+
+      const scrimHtml = showScrim
+        ? `
+          <div class="zwush-peek-scrim">
+            <div class="zwush-peek-meta">
+              ${titleText ? `<h3 class="zwush-peek-title">${escapeHtml(titleText)}</h3>` : ""}
+              ${priceRowHtml || (subtitleText ? `<p class="zwush-peek-sub">${escapeHtml(subtitleText)}</p>` : "")}
+              ${voucherToastHtml}
+            </div>
+            ${ctaHtml}
+          </div>
+        `
+        : "";
+
+      const slideAttrs = isClone
+        ? `data-promo-vi="${virtualIdx}" data-promo-ri="${realIdx}" data-promo-clone="true" aria-hidden="true" inert`
+        : `data-promo-vi="${virtualIdx}" data-promo-ri="${realIdx}" role="group" aria-roledescription="slide" aria-label="Slide ${realIdx + 1} / ${total}"`;
+
+      return `
+        <div class="zwush-promo-slide${!multi ? " is-single is-active" : virtualIdx === promoVirtualIndex ? " is-active" : ""}" ${slideAttrs}>
+          <div class="zwush-peek-card${hasAction ? " is-clickable" : ""}">
+            ${topPillHtml}
+            <img
+              src="${escapeHtml(b.imageUrl)}"
+              alt="${escapeHtml(titleText || badgeText || "Promo Zwush Store")}"
+              loading="${isInitialActive ? "eager" : "lazy"}"
+              decoding="async"
+              fetchpriority="${isInitialActive ? "high" : "low"}"
+              width="1280"
+              height="720"
+              draggable="false"
+              class="zwush-peek-img"
+            />
+            ${scrimHtml}
+          </div>
+        </div>
+      `;
+    };
+
+    const slidesToRender = [];
+    if (multi) {
+      for (let c = PROMO_CLONE_COUNT; c >= 1; c--) {
+        const ri = (((total - c) % total) + total) % total;
+        slidesToRender.push({ banner: promoBanners[ri], ri, isClone: true });
+      }
+      for (let i = 0; i < total; i++) {
+        slidesToRender.push({ banner: promoBanners[i], ri: i, isClone: false });
+      }
+      for (let c = 0; c < PROMO_CLONE_COUNT; c++) {
+        const ri = c % total;
+        slidesToRender.push({ banner: promoBanners[ri], ri, isClone: true });
+      }
+    } else {
+      slidesToRender.push({ banner: promoBanners[0], ri: 0, isClone: false });
+    }
+
+    track.innerHTML = slidesToRender
+      .map((entry, vi) => buildSlideHtml(entry.banner, entry.ri, vi, entry.isClone))
       .join("");
     ensureEventCountdownTicker();
 
-    const multi = promoBanners.length > 1;
     if (prevBtn) prevBtn.classList.toggle("hidden", !multi);
     if (nextBtn) nextBtn.classList.toggle("hidden", !multi);
     if (dotsEl) {
@@ -1377,14 +1691,15 @@ import { createPresenceTracker } from "./presence.js";
       dotsEl.innerHTML = multi
         ? promoBanners
             .map(
-              (_b, idx) =>
-                `<button type="button" data-promo-dot="${idx}" data-action="goToPromoSlide" data-arg="${idx}" aria-label="Slide ${idx + 1}" class="group min-w-[28px] h-7 px-1 inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D8CFF]"><span data-promo-dot-pill class="block h-2 w-2 rounded-full bg-slate-500/50 transition-all"></span></button>`
+              (b, idx) =>
+                `<button type="button" data-promo-dot="${idx}" data-action="goToPromoSlide" data-arg="${idx}" aria-label="Slide ${idx + 1}${b.title ? `: ${escapeHtml(b.title)}` : ""}" class="zwush-peek-dot-btn"><span data-promo-dot-pill class="zwush-peek-dot-track"></span></button>`
             )
             .join("")
         : "";
     }
 
-    applyPromoTrackTransform();
+    applyPromoTrackTransform(false, 0);
+    updatePromoDots(!promoIsHoverPaused);
     startPromoAutoAdvance();
   }
 

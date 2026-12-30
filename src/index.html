@@ -691,35 +691,48 @@
   </section>
 
   <!-- ===================================================================== -->
-  <!-- 4B. PROMO BANNER CAROUSEL (DYNAMIC MULTI-BANNER)                      -->
+  <!-- 4B. PROMO BANNER CAROUSEL (1A PEEK CAROUSEL + INFINITE FORWARD LOOP)  -->
   <!-- ===================================================================== -->
-  <section id="promoBannerSection" class="hidden pt-2 pb-4 px-4 sm:px-6">
+  <section
+    id="promoBannerSection"
+    aria-roledescription="carousel"
+    aria-label="Promo Zwush Store"
+    class="hidden pt-1 pb-4 sm:px-6"
+  >
     <div class="max-w-6xl mx-auto">
-      <div id="promoBannerCard" class="relative rounded-2xl bg-[#0C1A35]/95 border border-[#254B8C]/70 shadow-xl overflow-hidden">
-        <div id="promoCarouselViewport" class="overflow-hidden">
-          <div id="promoCarouselTrack" class="zwush-carousel-track flex"></div>
+      <div id="promoBannerCard" class="zwush-peek-shell relative">
+        <div class="zwush-peek-controls">
+          <button
+            id="promoPrevBtn"
+            type="button"
+            onclick="stepPromoSlide(-1)"
+            aria-label="Banner Sebelumnya"
+            class="hidden zwush-peek-arrow zwush-peek-arrow-prev"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button
+            id="promoNextBtn"
+            type="button"
+            onclick="stepPromoSlide(1)"
+            aria-label="Banner Berikutnya"
+            class="hidden zwush-peek-arrow zwush-peek-arrow-next"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
         </div>
 
-        <button
-          id="promoPrevBtn"
-          type="button"
-          onclick="stepPromoSlide(-1)"
-          aria-label="Banner Sebelumnya"
-          class="hidden absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#050D1E]/75 hover:bg-[#14274E] border border-white/15 text-white flex items-center justify-center backdrop-blur-md shadow-lg transition-all text-lg font-bold leading-none"
-        >
-          ‹
-        </button>
-        <button
-          id="promoNextBtn"
-          type="button"
-          onclick="stepPromoSlide(1)"
-          aria-label="Banner Berikutnya"
-          class="hidden absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#050D1E]/75 hover:bg-[#14274E] border border-white/15 text-white flex items-center justify-center backdrop-blur-md shadow-lg transition-all text-lg font-bold leading-none"
-        >
-          ›
-        </button>
+        <div id="promoCarouselViewport" class="zwush-peek-viewport">
+          <div id="promoCarouselTrack" class="zwush-peek-track"></div>
+        </div>
 
-        <div id="promoCarouselDots" class="hidden flex items-center justify-center gap-0.5 py-1 px-4 border-t border-[#15284D] bg-[#061638]/70"></div>
+        <p id="promoCarouselStatus" class="sr-only" role="status" aria-live="polite"></p>
+
+        <nav
+          id="promoCarouselDots"
+          aria-label="Pilih slide banner promo"
+          class="hidden flex items-center justify-center gap-1 pt-2 px-4"
+        ></nav>
       </div>
     </div>
   </section>
