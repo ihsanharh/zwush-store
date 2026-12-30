@@ -6612,6 +6612,14 @@ import { createPresenceTracker } from "./presence.js";
               : Number(ord.credit_applied || ord.pricing?.creditAppliedIdr || 0);
           const isCreditOnly = Number(ord.amount) === 0 && displayAmountNum > 0;
           const prevGts = Array.isArray(ord.previous_gamertags) ? ord.previous_gamertags : [];
+          const maskGamertagPublic = (tag) => {
+            const clean = String(tag || "").trim();
+            if (!clean) return "Pla***";
+            if (clean.includes("***")) return clean;
+            if (clean.length <= 4) return clean.slice(0, 1) + "***";
+            if (clean.length <= 7) return clean.slice(0, 2) + "***" + clean.slice(-1);
+            return clean.slice(0, 3) + "***" + clean.slice(-2);
+          };
           const cleanBuyerGt = String(ord.buyer_gamertag || ord.buyerGamertag || "").trim();
           const cleanTargetGt = String(ord.gamertag || "").trim();
           const isNonGuestGift = Boolean(
@@ -6620,11 +6628,18 @@ import { createPresenceTracker } from "./presence.js";
             cleanBuyerGt.toLowerCase() !== cleanTargetGt.toLowerCase()
           );
           const queryLower = String(queryLabel || "").trim().toLowerCase();
+          const savedLower = String(savedPlayerGamertag || "").trim().toLowerCase();
+          const buyerLower = cleanBuyerGt.toLowerCase();
+          const isBuyerViewer = Boolean(
+            cleanBuyerGt &&
+            !cleanBuyerGt.includes("***") &&
+            ((queryLower && queryLower === buyerLower) || (!queryLower && savedLower && savedLower === buyerLower))
+          );
           const giftBadgeHtml = isNonGuestGift
             ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[10px] font-bold text-amber-300">${escapeHtml(
-                queryLower && queryLower === cleanBuyerGt.toLowerCase()
+                isBuyerViewer
                   ? tr("historyGiftToBadge", { target: cleanTargetGt })
-                  : tr("historyGiftFromBadge", { buyer: cleanBuyerGt })
+                  : tr("historyGiftFromBadge", { buyer: maskGamertagPublic(cleanBuyerGt) })
               )}</span>`
             : "";
 
@@ -6764,7 +6779,14 @@ import { createPresenceTracker } from "./presence.js";
                 refund_note: snap.refundNote ?? ord.refund_note ?? null,
                 item_name: snap.itemName || ord.item_name,
                 gamertag: snap.gamertag || ord.gamertag,
-                buyer_gamertag: snap.buyerGamertag !== undefined ? snap.buyerGamertag : (ord.buyer_gamertag ?? null),
+                buyer_gamertag:
+                  snap.buyerGamertag !== undefined
+                    ? (String(snap.buyerGamertag || "").includes("***") &&
+                        ord.buyer_gamertag &&
+                        !String(ord.buyer_gamertag).includes("***")
+                        ? ord.buyer_gamertag
+                        : snap.buyerGamertag)
+                    : (ord.buyer_gamertag ?? null),
               };
               saveOrderToLocalHistory(updated);
               return updated;
