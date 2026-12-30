@@ -58,6 +58,7 @@ import { createPresenceTracker } from "./presence.js";
   let catalogLoadState = "loading"; // "loading" | "ready" | "empty" | "error"
   let activeStoreMode = "hive"; // "hive" | "minecoins"
   let activeHiveSaleMeta = null;
+  let activeHeroBannerConfig = null;
 
   const STORE_MODE_UI_I18N = {
     id: {
@@ -863,6 +864,14 @@ import { createPresenceTracker } from "./presence.js";
     return `${pad(parts.hours)}:${pad(parts.minutes)}:${pad(parts.seconds)}`;
   }
 
+  function classifyDropKind(rawLabel) {
+    const clean = String(rawLabel || "").trim().toLowerCase();
+    if (clean === "seasonal") {
+      return { type: "seasonal", label: tr("cardSeasonalTag") };
+    }
+    return { type: "limited", label: tr("cardLimitedTag") };
+  }
+
   function syncEventCountdownNodes() {
     const textNodes = document.querySelectorAll("[data-countdown-ends]");
     const blockNodes = document.querySelectorAll("[data-countdown-blocks]");
@@ -910,17 +919,20 @@ import { createPresenceTracker } from "./presence.js";
     blockNodes.forEach((block) => {
       const endsAt = block.getAttribute("data-countdown-blocks") || "";
       const kind = block.getAttribute("data-countdown-kind") || "EVENT_SALE";
+      const urgentSelector = block.getAttribute("data-countdown-urgent-closest") || "";
+      const urgentTarget = urgentSelector ? block.closest(urgentSelector) || block : block;
       const parts = getCountdownParts(endsAt);
       if (!parts) return;
 
+      const grid = block.querySelector(".zwush-drop-clock-grid, .zwush-hero-limited-clock");
+      const soon = block.querySelector(".js-cd-ending-soon");
+
       if (parts.expired) {
-        block.classList.remove("zwush-cd-urgent");
+        if (urgentTarget) urgentTarget.classList.remove("zwush-cd-urgent");
         if (kind === "EVENT_SALE") {
           expiredSaleDetected = true;
           block.classList.add("hidden");
         } else {
-          const grid = block.querySelector(".zwush-drop-clock-grid");
-          const soon = block.querySelector(".js-cd-ending-soon");
           if (grid) grid.classList.add("hidden");
           if (soon) {
             soon.textContent = tr("countdownEndingSoon");
@@ -931,9 +943,7 @@ import { createPresenceTracker } from "./presence.js";
       }
 
       block.classList.remove("hidden");
-      block.classList.toggle("zwush-cd-urgent", parts.urgent);
-      const grid = block.querySelector(".zwush-drop-clock-grid");
-      const soon = block.querySelector(".js-cd-ending-soon");
+      if (urgentTarget) urgentTarget.classList.toggle("zwush-cd-urgent", parts.urgent);
       if (grid) grid.classList.remove("hidden");
       if (soon) soon.classList.add("hidden");
 
@@ -977,90 +987,152 @@ import { createPresenceTracker } from "./presence.js";
 
   function renderHeroLimitedStrip() {
     const strip = document.getElementById("heroLimitedStrip");
+    const badgeEl = document.getElementById("heroLimitedBadge");
     const badgeText = document.getElementById("heroLimitedBadgeText");
     const titleEl = document.getElementById("heroLimitedTitle");
     const subEl = document.getElementById("heroLimitedSub");
-    const timerWrap = document.getElementById("heroLimitedTimerWrap");
-    const timerEl = document.getElementById("heroLimitedTimer");
+    const clockWrap = document.getElementById("heroLimitedClockWrap");
+    const ctaBtn = document.getElementById("heroLimitedCtaBtn");
     const ctaText = document.getElementById("heroLimitedCtaText");
     if (!strip) return;
 
-    const seasonalItems =
-      activeStoreMode === "hive" ? catalogItems.filter((item) => Boolean(item.seasonal)) : [];
+    const hb =
+      activeStoreMode === "hive" &&
+      activeHeroBannerConfig &&
+      activeHeroBannerConfig.enabled &&
+      String(activeHeroBannerConfig.title || "").trim()
+        ? activeHeroBannerConfig
+        : null;
 
-    if (seasonalItems.length === 0) {
+    if (!hb) {
       strip.classList.add("hidden");
-      if (timerEl) {
-        timerEl.removeAttribute("data-countdown-ends");
-        timerEl.setAttribute("datetime", "");
-        timerEl.textContent = "";
+      strip.classList.remove("zwush-cd-urgent");
+      if (clockWrap) {
+        clockWrap.removeAttribute("data-countdown-blocks");
+        clockWrap.classList.add("hidden");
       }
-      if (timerWrap) timerWrap.classList.add("hidden");
       return;
     }
 
-    const activeEvent = String(document.documentElement.dataset.event || "default").toLowerCase();
-    const titleKey =
-      activeEvent === "christmas"
-        ? "heroLimitedTitleChristmas"
-        : activeEvent === "summer"
-        ? "heroLimitedTitleSummer"
-        : activeEvent === "halloween"
-        ? "heroLimitedTitleHalloween"
-        : "heroLimitedTitleDefault";
+    const accent = hb.accent === "sale" || hb.accent === "theme" ? hb.accent : "urgent";
+    strip.setAttribute("data-accent", accent);
 
-    if (badgeText) badgeText.textContent = tr("dropLabelLimited");
-    if (titleEl) titleEl.textContent = tr(titleKey);
-    if (subEl) subEl.textContent = tr("heroLimitedSubCount", { count: seasonalItems.length });
-    if (ctaText) ctaText.textContent = tr("heroLimitedCta");
+    const cleanBadge = String(hb.badge || "").trim();
+    if (badgeEl && badgeText) {
+      if (cleanBadge) {
+        badgeText.textContent = cleanBadge;
+        badgeEl.classList.remove("hidden");
+      } else {
+        badgeEl.classList.add("hidden");
+      }
+    }
+    if (titleEl) titleEl.textContent = String(hb.title || "").trim();
+    if (subEl) {
+      const cleanSub = String(hb.subtitle || "").trim();
+      subEl.textContent = cleanSub;
+      subEl.classList.toggle("hidden", !cleanSub);
+    }
+    if (ctaBtn && ctaText) {
+      const defaultCta =
+        hb.actionType === "EVENT_SALE"
+          ? tr("promoCtaEventSale")
+          : hb.actionType === "LIMITED"
+          ? tr("heroLimitedCta")
+          : tr("promoCtaItem");
+      ctaText.textContent = String(hb.ctaLabel || "").trim() || defaultCta;
+    }
 
-    const nowMs = Date.now() + serverClockOffsetMs;
-    const datedItems = seasonalItems
-      .map((item) => ({
-        endsAt: item.seasonal?.endsAt || null,
-        ms: item.seasonal?.endsAt ? Date.parse(item.seasonal.endsAt) : NaN,
-      }))
-      .filter((entry) => entry.endsAt && Number.isFinite(entry.ms));
-    const upcoming = datedItems.filter((entry) => entry.ms > nowMs).sort((a, b) => a.ms - b.ms);
-    const nearest = upcoming[0] || datedItems.sort((a, b) => b.ms - a.ms)[0] || null;
+    const unitD = document.getElementById("heroLimitedUnitD");
+    const unitH = document.getElementById("heroLimitedUnitH");
+    const unitM = document.getElementById("heroLimitedUnitM");
+    const unitS = document.getElementById("heroLimitedUnitS");
+    if (unitD) unitD.textContent = tr("unitDaysShort");
+    if (unitH) unitH.textContent = tr("unitHoursShort");
+    if (unitM) unitM.textContent = tr("unitMinsShort");
+    if (unitS) unitS.textContent = tr("unitSecsShort");
 
-    if (timerEl && timerWrap && nearest) {
-      const cdText = formatCountdownRemaining(nearest.endsAt, "SEASONAL", "clock");
-      timerEl.setAttribute("datetime", nearest.endsAt);
-      timerEl.setAttribute("data-countdown-ends", nearest.endsAt);
-      timerEl.setAttribute("data-countdown-kind", "SEASONAL");
-      timerEl.setAttribute("data-countdown-style", "clock");
-      timerEl.setAttribute("data-countdown-prefix", "");
-      timerEl.setAttribute("data-countdown-urgent-closest", ".zwush-hero-limited-timer");
-      timerEl.textContent = cdText;
-      timerWrap.classList.remove("hidden");
-    } else if (timerEl && timerWrap) {
-      timerEl.removeAttribute("data-countdown-ends");
-      timerEl.setAttribute("datetime", "");
-      timerEl.textContent = "";
-      timerWrap.classList.add("hidden");
+    const cdEndsAt = hb.endsAt || null;
+    const cdKind = hb.countdownKind === "EVENT_SALE" ? "EVENT_SALE" : "SEASONAL";
+    const cdParts = cdEndsAt ? getCountdownParts(cdEndsAt) : null;
+    const showClock = Boolean(cdEndsAt && cdParts && (!cdParts.expired || cdKind === "SEASONAL"));
+
+    if (clockWrap && showClock) {
+      clockWrap.setAttribute("data-countdown-blocks", cdEndsAt);
+      clockWrap.setAttribute("data-countdown-kind", cdKind);
+      clockWrap.setAttribute("data-countdown-urgent-closest", "#heroLimitedStrip");
+      clockWrap.classList.remove("hidden");
+    } else if (clockWrap) {
+      clockWrap.removeAttribute("data-countdown-blocks");
+      clockWrap.classList.add("hidden");
     }
 
     strip.classList.remove("hidden");
     ensureEventCountdownTicker();
   }
 
+  function scrollToElementWithHeaderOffset(el) {
+    if (!el) return;
+    const revealParent = el.closest("[data-reveal]");
+    if (revealParent) revealParent.classList.add("is-visible");
+    if (el.hasAttribute("data-reveal")) el.classList.add("is-visible");
+    const headerHeight = document.getElementById("siteHeader")?.getBoundingClientRect().height || 76;
+    const y = el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - headerHeight - 12;
+    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  }
+
   function jumpToLimitedCatalog() {
     if (activeStoreMode !== "hive") {
       setStoreMode("hive");
     }
+    const hb = activeHeroBannerConfig || null;
+    const actionType = String(hb?.actionType || "LIMITED").toUpperCase();
+    const actionValue = String(hb?.actionValue || "").trim();
+
+    if (actionType === "EVENT_SALE") {
+      const showcaseEl = document.getElementById("hiveSaleShowcaseSection");
+      if (showcaseEl && !showcaseEl.classList.contains("hidden")) {
+        scrollToElementWithHeaderOffset(showcaseEl);
+        return;
+      }
+      scrollToElementWithHeaderOffset(document.getElementById("categoryTabsContainer") || document.getElementById("catalogGrid") || document.getElementById("katalog"));
+      return;
+    }
+
+    if (actionType === "ITEM" && actionValue) {
+      const lowerVal = actionValue.toLowerCase();
+      const matched = catalogItems.find(
+        (ci) =>
+          String(ci.id || "").toLowerCase() === lowerVal ||
+          String(ci.name || "").toLowerCase() === lowerVal ||
+          String(ci.displayName || "").toLowerCase() === lowerVal
+      );
+      if (matched) {
+        highlightCatalogItem(matched);
+        return;
+      }
+    }
+
     if (catalogSearchQuery) {
       clearCatalogSearch();
     }
-    const hasSeasonal = catalogItems.some((item) => Boolean(item.seasonal));
-    setCatalogCategory(hasSeasonal ? "limited" : "all");
-    const catalogSection = document.getElementById("katalog");
-    if (catalogSection) {
-      catalogSection.classList.add("is-visible");
-      const headerHeight = document.getElementById("siteHeader")?.getBoundingClientRect().height || 76;
-      const y = catalogSection.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - headerHeight - 12;
-      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+
+    if (actionType === "CATEGORY" && actionValue) {
+      const matchedCat = categoriesList.find((c) => c.id.toLowerCase() === actionValue.toLowerCase());
+      setCatalogCategory(matchedCat ? matchedCat.id : "all");
+    } else {
+      const hasSeasonal = catalogItems.some((item) => Boolean(item.seasonal));
+      setCatalogCategory(hasSeasonal ? "limited" : "all");
     }
+
+    const catalogSection = document.getElementById("katalog");
+    if (catalogSection) catalogSection.classList.add("is-visible");
+    requestAnimationFrame(() => {
+      const target =
+        document.getElementById("categoryTabsContainer") ||
+        document.getElementById("catalogGrid") ||
+        catalogSection;
+      scrollToElementWithHeaderOffset(target);
+    });
   }
 
   function renderPromoCarousel() {
@@ -1155,11 +1227,34 @@ import { createPresenceTracker } from "./presence.js";
           bannerCountdown && cdParts && (!cdParts.expired || bannerCountdownKind === "SEASONAL")
         );
         const isSaleClock = bannerCountdownKind === "EVENT_SALE";
+        const dropInfo = !isSaleClock && bannerCountdown ? classifyDropKind(bannerCountdown.label) : null;
+        const isSeasonalClock = Boolean(dropInfo && dropInfo.type === "seasonal");
+        const pillVariantCls = isSaleClock
+          ? " zwush-drop-pill-img-sale"
+          : isSeasonalClock
+          ? " zwush-drop-pill-img-seasonal"
+          : "";
+        const clockVariantCls = isSaleClock
+          ? " zwush-drop-clock-sale"
+          : isSeasonalClock
+          ? " zwush-drop-clock-seasonal"
+          : "";
+        const dotVariantCls = isSaleClock
+          ? " zwush-pulse-dot-sale"
+          : isSeasonalClock
+          ? " zwush-pulse-dot-seasonal"
+          : "";
+        const pillLabelText = isSaleClock
+          ? `⚡ ${escapeHtml(tr("dropLabelEventSale"))}`
+          : escapeHtml(dropInfo ? dropInfo.label : tr("dropLabelLimited"));
+        const clockRightLabel = isSaleClock
+          ? escapeHtml(bannerCountdown?.label || "")
+          : escapeHtml(dropInfo ? dropInfo.label : "");
 
         const bannerImgPillHtml = showBannerClock
-          ? `<div class="zwush-drop-pill-img${isSaleClock ? " zwush-drop-pill-img-sale" : ""}">
-              <span class="zwush-pulse-dot${isSaleClock ? " zwush-pulse-dot-sale" : ""}"></span>
-              <span>${isSaleClock ? `⚡ ${escapeHtml(tr("dropLabelEventSale"))}` : `✦ ${escapeHtml(bannerCountdown.label || tr("dropLabelLimited"))}`}</span>
+          ? `<div class="zwush-drop-pill-img${pillVariantCls}">
+              <span class="zwush-pulse-dot${dotVariantCls}"></span>
+              <span>${pillLabelText}</span>
             </div>`
           : "";
 
@@ -1167,18 +1262,14 @@ import { createPresenceTracker } from "./presence.js";
           ? `<div
               data-countdown-blocks="${escapeHtml(bannerCountdown.endsAt)}"
               data-countdown-kind="${bannerCountdownKind}"
-              class="zwush-drop-clock${isSaleClock ? " zwush-drop-clock-sale" : ""}${cdParts.urgent ? " zwush-cd-urgent" : ""}"
+              class="zwush-drop-clock${clockVariantCls}${cdParts.urgent ? " zwush-cd-urgent" : ""}"
             >
               <div class="zwush-drop-clock-head">
                 <span class="inline-flex items-center gap-1.5">
-                  <span class="zwush-pulse-dot${isSaleClock ? " zwush-pulse-dot-sale" : ""}"></span>
+                  <span class="zwush-pulse-dot${dotVariantCls}"></span>
                   <span>${escapeHtml(tr("dropEndsInHeader"))}</span>
                 </span>
-                ${
-                  bannerCountdown.label
-                    ? `<span class="opacity-85 truncate">${escapeHtml(bannerCountdown.label)}</span>`
-                    : ""
-                }
+                ${clockRightLabel ? `<span class="opacity-90">${clockRightLabel}</span>` : ""}
               </div>
               <div class="zwush-drop-clock-grid${cdParts.expired ? " hidden" : ""}">
                 <div class="zwush-drop-digit">
@@ -1335,6 +1426,10 @@ import { createPresenceTracker } from "./presence.js";
           activeHiveSaleMeta =
             activeStoreMode === "hive" && data.hiveSale && typeof data.hiveSale === "object"
               ? data.hiveSale
+              : null;
+          activeHeroBannerConfig =
+            activeStoreMode === "hive" && data.heroBanner && typeof data.heroBanner === "object"
+              ? data.heroBanner
               : null;
           if (data.voucher && typeof data.voucher === "object") {
             if (data.voucher.valid) {
@@ -3201,7 +3296,8 @@ import { createPresenceTracker } from "./presence.js";
               data-arg="limited"
               class="zwush-limited-tab${limActive ? " is-active" : ""} px-3 py-2 sm:px-3.5 rounded-xl font-extrabold text-[11px] sm:text-xs border transition-colors flex items-center gap-1.5"
             >
-              <span>✦ ${escapeHtml(tr("limitedTabLabel"))}</span>
+              <span class="zwush-pulse-dot"></span>
+              <span>${escapeHtml(tr("limitedTabLabel"))}</span>
               <span class="zwush-limited-tab-count font-mono text-[10px]">(${seasonalCount})</span>
             </button>
           `);
@@ -3335,46 +3431,47 @@ import { createPresenceTracker } from "./presence.js";
             : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-20 h-20 sm:w-24 sm:h-24 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
           : fallbackIconHtml;
 
+        const dropInfo = item.seasonal ? classifyDropKind(item.seasonal.label) : null;
+        const isSeasonalDrop = Boolean(dropInfo && dropInfo.type === "seasonal");
         const cardOutlineCls = item.seasonal
-          ? " zwush-card-limited"
+          ? isSeasonalDrop
+            ? " zwush-card-seasonal"
+            : " zwush-card-limited"
           : hasHiveEventSale
           ? " zwush-card-event-sale"
           : "";
 
         let stageTimerBarHtml = "";
-        if (item.seasonal) {
-          const sEndsAt = item.seasonal.endsAt || "";
-          const sParts = sEndsAt ? getCountdownParts(sEndsAt) : null;
-          const sText = sEndsAt ? formatCountdownRemaining(sEndsAt, "SEASONAL", "compact") : "";
-          const sTagLabel = item.seasonal.label || tr("cardLimitedTag");
-          stageTimerBarHtml = `
-            <div class="zwush-card-timer-bar zwush-card-timer-bar-limited${sParts && sParts.urgent ? " zwush-cd-urgent" : ""}">
-              <span class="zwush-card-timer-tag">
-                <span class="zwush-pulse-dot"></span>
-                <span>✦ ${escapeHtml(sTagLabel)}</span>
-              </span>
-              ${
-                sEndsAt && sText
-                  ? `<time datetime="${escapeHtml(sEndsAt)}" data-countdown-ends="${escapeHtml(sEndsAt)}" data-countdown-kind="SEASONAL" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-bar" class="zwush-card-timer-val">${escapeHtml(sText)}</time>`
-                  : `<span class="zwush-card-timer-val">${escapeHtml(tr("cardLimitedTag"))}</span>`
-              }
-            </div>
-          `;
+        if (item.seasonal && item.seasonal.endsAt) {
+          const sEndsAt = item.seasonal.endsAt;
+          const sParts = getCountdownParts(sEndsAt);
+          const sText = formatCountdownRemaining(sEndsAt, "SEASONAL", "compact");
+          if (sText) {
+            stageTimerBarHtml = `
+              <div class="zwush-card-timer-bar${isSeasonalDrop ? " zwush-card-timer-bar-seasonal" : ""}${sParts && sParts.urgent ? " zwush-cd-urgent" : ""}">
+                <span class="zwush-pulse-dot${isSeasonalDrop ? " zwush-pulse-dot-seasonal" : ""}"></span>
+                <time datetime="${escapeHtml(sEndsAt)}" data-countdown-ends="${escapeHtml(sEndsAt)}" data-countdown-kind="SEASONAL" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-bar">${escapeHtml(sText)}</time>
+              </div>
+            `;
+          }
         } else if (hasHiveEventSale && item.hiveEventEndsAt) {
           const eParts = getCountdownParts(item.hiveEventEndsAt);
           const eText = formatCountdownRemaining(item.hiveEventEndsAt, "EVENT_SALE", "compact");
           if (eText) {
             stageTimerBarHtml = `
               <div class="zwush-card-timer-bar zwush-card-timer-bar-sale${eParts && eParts.urgent ? " zwush-cd-urgent" : ""}">
-                <span class="zwush-card-timer-tag">
-                  <span class="zwush-pulse-dot zwush-pulse-dot-sale"></span>
-                  <span>⚡ ${escapeHtml(tr("cardSaleTag"))}</span>
-                </span>
-                <time datetime="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-ends="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-kind="EVENT_SALE" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-bar" class="zwush-card-timer-val">${escapeHtml(eText)}</time>
+                <span class="zwush-pulse-dot zwush-pulse-dot-sale"></span>
+                <time datetime="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-ends="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-kind="EVENT_SALE" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-bar">${escapeHtml(eText)}</time>
               </div>
             `;
           }
         }
+
+        const topRightBadgeHtml = dropInfo
+          ? `<span class="zwush-drop-corner-tag ${isSeasonalDrop ? "zwush-drop-corner-seasonal" : "zwush-drop-corner-limited"}">${escapeHtml(dropInfo.label)}</span>`
+          : item.popular
+          ? `<span class="zwush-stage-pill absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 font-mono text-[9px] font-bold text-emerald-300">${escapeHtml(tr("popularBadge"))}</span>`
+          : `<span class="zwush-stage-num absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded font-mono text-[10px] text-slate-300">${escapeHtml(item.num)}</span>`;
 
         return `
           <article
@@ -3383,11 +3480,7 @@ import { createPresenceTracker } from "./presence.js";
           >
             <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-3"} border border-[#15284D] flex items-center justify-center overflow-hidden">
               <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
-              ${
-                item.popular
-                  ? `<span class="zwush-stage-pill absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 font-mono text-[9px] font-bold text-emerald-300">${escapeHtml(tr("popularBadge"))}</span>`
-                  : `<span class="zwush-stage-num absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded font-mono text-[10px] text-slate-300">${escapeHtml(item.num)}</span>`
-              }
+              ${topRightBadgeHtml}
               ${artworkHtml}
               ${stageTimerBarHtml}
             </div>
@@ -3677,11 +3770,13 @@ import { createPresenceTracker } from "./presence.js";
       const seasonalMeta = currentModalItem.seasonal || null;
       const saleEndsAt = hiveEventPct > 0 && hiveEventDiscount > 0 ? currentModalItem.hiveEventEndsAt || activeHiveSaleMeta?.endsAt || null : null;
       if (seasonalMeta && seasonalMeta.endsAt) {
+        const dropInfo = classifyDropKind(seasonalMeta.label);
+        const isSea = dropInfo.type === "seasonal";
         const cdParts = getCountdownParts(seasonalMeta.endsAt);
         const cdText = formatCountdownRemaining(seasonalMeta.endsAt, "SEASONAL", "clock");
-        modalCdBanner.className = `px-3 py-2 rounded-xl zwush-modal-cd-limited${cdParts && cdParts.urgent ? " zwush-cd-urgent" : ""} flex items-center justify-between gap-2 text-[11px]`;
+        modalCdBanner.className = `px-3 py-2 rounded-xl ${isSea ? "zwush-modal-cd-seasonal" : "zwush-modal-cd-limited"}${cdParts && cdParts.urgent ? " zwush-cd-urgent" : ""} flex items-center justify-between gap-2 text-[11px]`;
         modalCdLabel.className = "font-bold truncate flex items-center gap-1.5";
-        modalCdLabel.innerHTML = `<span class="zwush-pulse-dot"></span><span class="truncate">✦ ${escapeHtml(seasonalMeta.label || tr("cardLimitedTag"))} · ${escapeHtml(tr("countdownModalSeasonal"))}</span>`;
+        modalCdLabel.innerHTML = `<span class="zwush-pulse-dot${isSea ? " zwush-pulse-dot-seasonal" : ""}"></span><span class="truncate">${escapeHtml(dropInfo.label)} · ${escapeHtml(tr("countdownModalSeasonal"))}</span>`;
         modalCdTime.className = "font-mono font-extrabold shrink-0 tabular-nums";
         modalCdTime.setAttribute("datetime", seasonalMeta.endsAt);
         modalCdTime.setAttribute("data-countdown-ends", seasonalMeta.endsAt);
@@ -3707,9 +3802,11 @@ import { createPresenceTracker } from "./presence.js";
         modalCdTime.textContent = cdText;
         ensureEventCountdownTicker();
       } else if (seasonalMeta) {
-        modalCdBanner.className = "px-3 py-2 rounded-xl zwush-modal-cd-limited flex items-center justify-between gap-2 text-[11px]";
+        const dropInfo = classifyDropKind(seasonalMeta.label);
+        const isSea = dropInfo.type === "seasonal";
+        modalCdBanner.className = `px-3 py-2 rounded-xl ${isSea ? "zwush-modal-cd-seasonal" : "zwush-modal-cd-limited"} flex items-center justify-between gap-2 text-[11px]`;
         modalCdLabel.className = "font-bold truncate flex items-center gap-1.5";
-        modalCdLabel.innerHTML = `<span class="zwush-pulse-dot"></span><span class="truncate">✦ ${escapeHtml(seasonalMeta.label || tr("cardLimitedTag"))} · ${escapeHtml(tr("countdownModalSeasonalNoDate"))}</span>`;
+        modalCdLabel.innerHTML = `<span class="zwush-pulse-dot${isSea ? " zwush-pulse-dot-seasonal" : ""}"></span><span class="truncate">${escapeHtml(dropInfo.label)} · ${escapeHtml(tr("countdownModalSeasonalNoDate"))}</span>`;
         modalCdTime.removeAttribute("data-countdown-ends");
         modalCdTime.setAttribute("datetime", "");
         modalCdTime.textContent = "";
