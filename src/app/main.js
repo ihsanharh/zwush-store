@@ -4108,11 +4108,27 @@ import { createPresenceTracker } from "./presence.js";
       waInput.value = rememberCheckoutInfo && savedPlayerWhatsapp ? savedPlayerWhatsapp : "";
     }
 
+    updateCheckoutGiftModeHint();
     updateModalPriceSummary();
     showCheckoutStep(1);
     openAnimatedModal("checkoutModal");
     if (pendingPrefillVoucherCode) {
       void applyVoucherCode({ silent: hasMatchingCatalogVoucher });
+    }
+  }
+
+  function updateCheckoutGiftModeHint() {
+    const hintEl = document.getElementById("modalGiftModeHint");
+    const gtInput = document.getElementById("modalGamertag");
+    if (!hintEl) return;
+    const buyer = (savedPlayerGamertag || "").trim();
+    const target = (gtInput ? gtInput.value : "").trim();
+    if (buyer && target.length >= 3 && target.toLowerCase() !== buyer.toLowerCase()) {
+      hintEl.textContent = tr("modalGiftModeHint", { target, buyer });
+      hintEl.classList.remove("hidden");
+    } else {
+      hintEl.textContent = "";
+      hintEl.classList.add("hidden");
     }
   }
 
@@ -5904,6 +5920,7 @@ import { createPresenceTracker } from "./presence.js";
       item_name: ord.itemName || (matchedCatalog ? matchedCatalog.name : ""),
       num_badge: matchedCatalog ? matchedCatalog.num : "QRIS",
       gamertag: ord.gamertag || fallbackGamertag || "",
+      buyer_gamertag: ord.buyerGamertag || ord.buyer_gamertag || null,
       phone_number: fallbackWa || "",
       voucher_code: ord.voucherCode || "",
       voucher_discount: Number(ord.voucherDiscountNominal) || 0,
@@ -6142,10 +6159,18 @@ import { createPresenceTracker } from "./presence.js";
     const shouldSaveInfo = saveCb ? saveCb.checked : rememberCheckoutInfo;
     rememberCheckoutInfo = shouldSaveInfo;
     if (shouldSaveInfo) {
-      savedPlayerGamertag = gamertag;
+      // Only claim the typed gamertag if this visitor is currently a guest/anonymous.
+      // If they already have a saved gamertag (e.g. Hattori), keep it intact so gifting
+      // to someone else (e.g. Mutsumi) never overwrites the buyer's identity!
+      if (!defaultBuyerGamertag) {
+        savedPlayerGamertag = gamertag;
+        try {
+          localStorage.setItem(SAVED_GAMERTAG_STORAGE_KEY, gamertag);
+        } catch {}
+        updateNavbarGamertagBadge();
+      }
       savedPlayerWhatsapp = rawWa || "";
       try {
-        localStorage.setItem(SAVED_GAMERTAG_STORAGE_KEY, gamertag);
         if (savedPlayerWhatsapp) {
           localStorage.setItem(SAVED_WHATSAPP_STORAGE_KEY, savedPlayerWhatsapp);
         } else {
@@ -6154,7 +6179,6 @@ import { createPresenceTracker } from "./presence.js";
         localStorage.removeItem(SAVE_CHECKOUT_INFO_STORAGE_KEY);
         sessionStorage.removeItem(GAMERTAG_SKIPPED_SESSION_KEY);
       } catch {}
-      updateNavbarGamertagBadge();
     } else {
       try {
         localStorage.setItem(SAVE_CHECKOUT_INFO_STORAGE_KEY, "0");
@@ -6588,6 +6612,21 @@ import { createPresenceTracker } from "./presence.js";
               : Number(ord.credit_applied || ord.pricing?.creditAppliedIdr || 0);
           const isCreditOnly = Number(ord.amount) === 0 && displayAmountNum > 0;
           const prevGts = Array.isArray(ord.previous_gamertags) ? ord.previous_gamertags : [];
+          const cleanBuyerGt = String(ord.buyer_gamertag || ord.buyerGamertag || "").trim();
+          const cleanTargetGt = String(ord.gamertag || "").trim();
+          const isNonGuestGift = Boolean(
+            cleanBuyerGt &&
+            cleanTargetGt &&
+            cleanBuyerGt.toLowerCase() !== cleanTargetGt.toLowerCase()
+          );
+          const queryLower = String(queryLabel || "").trim().toLowerCase();
+          const giftBadgeHtml = isNonGuestGift
+            ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 font-mono text-[10px] font-bold text-amber-300">${escapeHtml(
+                queryLower && queryLower === cleanBuyerGt.toLowerCase()
+                  ? tr("historyGiftToBadge", { target: cleanTargetGt })
+                  : tr("historyGiftFromBadge", { buyer: cleanBuyerGt })
+              )}</span>`
+            : "";
 
           return `
             <div class="p-3.5 rounded-xl bg-[#050D1E] border border-[#15284D] flex items-start justify-between gap-3 text-xs">
@@ -6596,6 +6635,7 @@ import { createPresenceTracker } from "./presence.js";
                   <span class="font-mono font-bold text-white">${escapeHtml(ord.order_id)}</span>
                   <span class="px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold ${meta.cls}">${escapeHtml(meta.label)}</span>
                   <span class="px-1.5 py-0.5 rounded bg-[#0C1A35] border border-[#15284D] font-mono text-[10px] text-slate-300">${escapeHtml(platformChip)}</span>
+                  ${giftBadgeHtml}
                 </div>
                 <div class="font-bold text-slate-200 leading-snug break-words pt-0.5">${escapeHtml(ord.item_name)}</div>
                 <div class="text-[11px] text-slate-400">
@@ -6724,6 +6764,7 @@ import { createPresenceTracker } from "./presence.js";
                 refund_note: snap.refundNote ?? ord.refund_note ?? null,
                 item_name: snap.itemName || ord.item_name,
                 gamertag: snap.gamertag || ord.gamertag,
+                buyer_gamertag: snap.buyerGamertag !== undefined ? snap.buyerGamertag : (ord.buyer_gamertag ?? null),
               };
               saveOrderToLocalHistory(updated);
               return updated;
@@ -6864,6 +6905,7 @@ import { createPresenceTracker } from "./presence.js";
                 ...(prev || {}),
                 order_id: srv.orderId,
                 gamertag: srv.gamertag || prev?.gamertag,
+                buyer_gamertag: srv.buyerGamertag !== undefined ? srv.buyerGamertag : (prev?.buyer_gamertag ?? null),
                 item_name: srv.itemName || prev?.item_name,
                 amount: Number(srv.totalNominal ?? prev?.amount ?? 0),
                 original_price: srv.originalPrice ?? prev?.original_price ?? 0,
@@ -8157,6 +8199,7 @@ import { createPresenceTracker } from "./presence.js";
     const modalGamertag = document.getElementById("modalGamertag");
     if (modalGamertag) {
       modalGamertag.addEventListener("input", () => {
+        updateCheckoutGiftModeHint();
         updateModalPriceSummary();
       });
       bindEnterKey(modalGamertag, submitCheckoutIfReady);
