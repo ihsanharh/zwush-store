@@ -3308,15 +3308,15 @@ html[data-theme="light"] #heroLimitedSub {
   border-color: var(--sale-border-hover) !important;
 }
 
-/* Crisp top-right voxel corner tag (never clipped — replaces item number) */
-.zwush-drop-corner-tag {
+/* Single priority status pill at top-left of card artwork (LIMITED -> SEASONAL -> POPULAR) */
+.zwush-card-status-pill {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 7px;
+  left: 7px;
   z-index: 12;
   display: inline-flex;
   align-items: center;
-  padding: 2px 6px;
+  padding: 2.5px 7px;
   border-radius: 6px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 8.5px;
@@ -3325,31 +3325,39 @@ html[data-theme="light"] #heroLimitedSub {
   text-transform: uppercase;
   line-height: 1.25;
   white-space: nowrap;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
 }
-.zwush-drop-corner-limited {
+.zwush-card-status-limited {
   background: var(--lim-solid);
   color: #FFFFFF;
 }
-.zwush-drop-corner-seasonal {
+.zwush-card-status-seasonal {
   background: var(--sea-color);
   color: var(--sea-ink);
 }
+.zwush-card-status-popular {
+  background: rgba(10, 14, 22, 0.84);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #6EE7B7;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
 
-/* Dedicated full-width bottom timer bar inside image stage (zero text truncation!) */
-.zwush-card-timer-bar {
+/* Compact translucent countdown pill in bottom-right corner of artwork (no extra bar row) */
+.zwush-card-timer-pill {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  right: 7px;
+  bottom: 7px;
   z-index: 12;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 4px 6px;
-  background: rgba(14, 16, 22, 0.92);
-  border-top: 1.5px solid var(--lim-border);
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(10, 13, 20, 0.82);
+  border: 1px solid var(--lim-border);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 9.5px;
   font-weight: 800;
@@ -3357,18 +3365,95 @@ html[data-theme="light"] #heroLimitedSub {
   color: #FFFFFF;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
 }
-.zwush-card-timer-bar-seasonal {
-  border-top-color: var(--sea-border);
+.zwush-card-timer-pill-seasonal {
+  border-color: var(--sea-border);
 }
-.zwush-card-timer-bar-sale {
-  border-top-color: var(--sale-border);
+.zwush-card-timer-pill-sale {
+  border-color: var(--sale-border);
   color: #FDE68A;
 }
-.zwush-card-timer-bar.zwush-cd-urgent {
-  background: rgba(68, 10, 26, 0.95);
-  border-top-color: #FB7185 !important;
+.zwush-card-timer-pill.zwush-cd-urgent {
+  background: rgba(68, 10, 26, 0.92);
+  border-color: #FB7185 !important;
   color: #FECDD3 !important;
+}
+html[data-perf="low"] .zwush-card-status-popular,
+html[data-perf="low"] .zwush-card-timer-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Plain micro category kicker above item title (zero box clutter) */
+.zwush-card-cat-kicker {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: #94A3B8;
+}
+html[data-theme="light"] .zwush-card-cat-kicker {
+  color: #64748B;
+}
+
+/* Fixed 2-line title container so short & long titles keep uniform vertical rhythm */
+.zwush-card-title {
+  line-height: 1.32;
+  min-height: calc(1.32em * 2);
+}
+
+/* Softer product meta line (MC • sold) with generous gap to price block */
+.zwush-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.4rem;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #94A3B8;
+}
+@media (min-width: 640px) {
+  .zwush-card-meta {
+    font-size: 12px;
+  }
+}
+html[data-theme="light"] .zwush-card-meta {
+  color: #64748B;
+}
+
+/* Unified inline discount + Double Discount badge */
+.zwush-card-disc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background-color: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #6EE7B7;
+  white-space: nowrap;
+}
+.zwush-card-disc-badge.is-double {
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #FDE68A;
+}
+html[data-theme="light"] .zwush-card-disc-badge {
+  background-color: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+html[data-theme="light"] .zwush-card-disc-badge.is-double {
+  background-color: #FFFBEB;
+  border-color: #FCD34D;
+  color: #B45309;
 }
 
 /* ========================================================================= */

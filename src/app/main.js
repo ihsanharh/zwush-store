@@ -4035,7 +4035,7 @@ import { createPresenceTracker } from "./presence.js";
         const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
         const artworkHtml = item.imageUrl
           ? isBanner
-            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-slate-950/75 via-slate-950/30 to-transparent"></div>`
+            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="400" height="225" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
             : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="96" height="96" class="zwush-item-img w-20 h-20 sm:w-24 sm:h-24 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
           : fallbackIconHtml;
 
@@ -4049,16 +4049,27 @@ import { createPresenceTracker } from "./presence.js";
           ? " zwush-card-event-sale"
           : "";
 
-        let stageTimerBarHtml = "";
+        // Max 1 status pill at top-left of artwork by priority: LIMITED -> SEASONAL -> POPULAR
+        let topLeftStatusPillHtml = "";
+        if (dropInfo && !isSeasonalDrop) {
+          topLeftStatusPillHtml = `<span class="zwush-card-status-pill zwush-card-status-limited">${escapeHtml(dropInfo.label)}</span>`;
+        } else if (dropInfo && isSeasonalDrop) {
+          topLeftStatusPillHtml = `<span class="zwush-card-status-pill zwush-card-status-seasonal">${escapeHtml(dropInfo.label)}</span>`;
+        } else if (item.popular) {
+          topLeftStatusPillHtml = `<span class="zwush-card-status-pill zwush-card-status-popular">${escapeHtml(tr("popularBadge"))}</span>`;
+        }
+
+        // Translucent timer pill in bottom-right corner of artwork ONLY for truly time-limited items
+        let cornerTimerPillHtml = "";
         if (item.seasonal && item.seasonal.endsAt) {
           const sEndsAt = item.seasonal.endsAt;
           const sParts = getCountdownParts(sEndsAt);
           const sText = formatCountdownRemaining(sEndsAt, "SEASONAL", "compact");
           if (sText) {
-            stageTimerBarHtml = `
-              <div class="zwush-card-timer-bar${isSeasonalDrop ? " zwush-card-timer-bar-seasonal" : ""}${sParts && sParts.urgent ? " zwush-cd-urgent" : ""}">
-                <span class="zwush-pulse-dot${isSeasonalDrop ? " zwush-pulse-dot-seasonal" : ""}"></span>
-                <time datetime="${escapeHtml(sEndsAt)}" data-countdown-ends="${escapeHtml(sEndsAt)}" data-countdown-kind="SEASONAL" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-bar">${escapeHtml(sText)}</time>
+            cornerTimerPillHtml = `
+              <div class="zwush-card-timer-pill${isSeasonalDrop ? " zwush-card-timer-pill-seasonal" : ""}${sParts && sParts.urgent ? " zwush-cd-urgent" : ""}">
+                <span class="zwush-pulse-dot${isSeasonalDrop ? " zwush-pulse-dot-seasonal" : ""}" aria-hidden="true"></span>
+                <time datetime="${escapeHtml(sEndsAt)}" data-countdown-ends="${escapeHtml(sEndsAt)}" data-countdown-kind="SEASONAL" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-pill">${escapeHtml(sText)}</time>
               </div>
             `;
           }
@@ -4066,39 +4077,44 @@ import { createPresenceTracker } from "./presence.js";
           const eParts = getCountdownParts(item.hiveEventEndsAt);
           const eText = formatCountdownRemaining(item.hiveEventEndsAt, "EVENT_SALE", "compact");
           if (eText) {
-            stageTimerBarHtml = `
-              <div class="zwush-card-timer-bar zwush-card-timer-bar-sale${eParts && eParts.urgent ? " zwush-cd-urgent" : ""}">
-                <span class="zwush-pulse-dot zwush-pulse-dot-sale"></span>
-                <time datetime="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-ends="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-kind="EVENT_SALE" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-bar">${escapeHtml(eText)}</time>
+            cornerTimerPillHtml = `
+              <div class="zwush-card-timer-pill zwush-card-timer-pill-sale${eParts && eParts.urgent ? " zwush-cd-urgent" : ""}">
+                <span class="zwush-pulse-dot zwush-pulse-dot-sale" aria-hidden="true"></span>
+                <time datetime="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-ends="${escapeHtml(item.hiveEventEndsAt)}" data-countdown-kind="EVENT_SALE" data-countdown-style="compact" data-countdown-prefix="" data-countdown-urgent-closest=".zwush-card-timer-pill">${escapeHtml(eText)}</time>
               </div>
             `;
           }
         }
 
-        const topRightBadgeHtml = dropInfo
-          ? `<span class="zwush-drop-corner-tag ${isSeasonalDrop ? "zwush-drop-corner-seasonal" : "zwush-drop-corner-limited"}">${escapeHtml(dropInfo.label)}</span>`
-          : item.popular
-          ? `<span class="zwush-stage-pill absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 font-mono text-[9px] font-bold text-emerald-300">${escapeHtml(tr("popularBadge"))}</span>`
-          : `<span class="zwush-stage-num absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded font-mono text-[10px] text-slate-300">${escapeHtml(item.num)}</span>`;
+        const shortCoins = String(item.coins || "").replace(/\s*Minecoins\b/i, " MC").trim();
+        const doubleShort = tr("doubleDiscountShort");
+        const discBadgeLabel =
+          savePct > 0
+            ? hasHiveEventSale
+              ? `-${savePct}% • ${doubleShort}`
+              : `-${savePct}%`
+            : hasHiveEventSale
+            ? `⚡ ${doubleShort}`
+            : "";
 
         return `
           <article
             data-item-id="${escapeHtml(item.id)}"
-            class="zwush-card group relative rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col gap-2.5 sm:gap-3 shadow-sm min-w-0${cardOutlineCls}${spotlightItemId === item.id ? " zwush-card-spotlight" : ""}"
+            class="zwush-card group relative h-full rounded-2xl bg-[#0C1A35]/95 hover:bg-[#102246] border border-[#15284D] hover:border-[#2D8CFF] p-3 sm:p-3.5 flex flex-col gap-2.5 shadow-sm min-w-0${cardOutlineCls}${spotlightItemId === item.id ? " zwush-card-spotlight" : ""}"
           >
             <div class="relative aspect-video rounded-xl zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-3"} border border-[#15284D] flex items-center justify-center overflow-hidden">
-              <span class="zwush-stage-pill absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
-              ${topRightBadgeHtml}
+              ${topLeftStatusPillHtml}
               ${artworkHtml}
-              ${stageTimerBarHtml}
+              ${cornerTimerPillHtml}
             </div>
 
             <div class="min-w-0 space-y-1">
-              <h3 class="line-clamp-2 min-h-[2.4rem] sm:min-h-[2.6rem] font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors leading-snug">${escapeHtml(cardTitle)}</h3>
-              <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10.5px] sm:text-[11px] text-slate-400 leading-snug">
-                <span>${escapeHtml(item.coins)}</span>${
+              <div class="zwush-card-cat-kicker truncate">${escapeHtml(badge.label)}</div>
+              <h3 class="zwush-card-title line-clamp-2 font-extrabold text-[13px] sm:text-sm text-white group-hover:text-sky-300 transition-colors">${escapeHtml(cardTitle)}</h3>
+              <div class="zwush-card-meta pt-0.5">
+                <span>${escapeHtml(shortCoins)}</span>${
                   item.soldCount > 0
-                    ? `<span class="text-slate-300 font-semibold">• ${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
+                    ? `<span aria-hidden="true" class="opacity-55">•</span><span>${item.soldCount.toLocaleString(getActiveLocale())} ${escapeHtml(tr("soldCountLabel"))}</span>`
                     : ""
                 }
               </div>
@@ -4106,22 +4122,14 @@ import { createPresenceTracker } from "./presence.js";
 
             <div class="mt-auto pt-2.5 border-t border-[#15284D] space-y-2.5">
               <div class="min-w-0 space-y-1">
-                ${
-                  strikeFormatted
-                    ? `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
-                        ${savePct > 0 ? `<span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(tr("storeWord"))}</span>` : ""}
-                        <span class="font-mono text-[11px] text-slate-500 line-through">${strikeFormatted}</span>
-                        ${savePct > 0 ? `<span class="px-1 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[9px] font-extrabold text-emerald-300 leading-none shrink-0">-${savePct}%</span>` : ""}
-                      </div>`
-                    : ""
-                }
-                ${
-                  hasHiveEventSale
-                    ? `<div class="flex flex-wrap items-center gap-1 min-w-0">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[9.5px] font-bold tracking-tight text-amber-300 leading-tight" title="${escapeHtml(ip.hiveEventName || tr("hiveSaleDoubleBadge"))}">⚡ ${escapeHtml(tr("hiveSaleDoubleBadge"))}</span>
-                      </div>`
-                    : ""
-                }
+                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-h-[1.2rem] min-w-0">
+                  ${strikeFormatted ? `<span class="font-mono text-[11px] text-slate-500 line-through">${strikeFormatted}</span>` : ""}
+                  ${
+                    discBadgeLabel
+                      ? `<span class="zwush-card-disc-badge${hasHiveEventSale ? " is-double" : ""}"${hasHiveEventSale ? ` title="${escapeHtml(ip.hiveEventName || tr("hiveSaleDoubleBadge"))}"` : ""}>${escapeHtml(discBadgeLabel)}</span>`
+                      : ""
+                  }
+                </div>
                 <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <div class="font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight">${activePriceFormatted}</div>
                   ${

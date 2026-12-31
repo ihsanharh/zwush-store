@@ -1,7 +1,7 @@
 import idDict from "../../public/i18n/id.json";
 
 const SUPPORTED_LANGS = new Set(["id", "en", "zh", "ja", "ko"]);
-const I18N_ASSET_VERSION = "20261230l";
+const I18N_ASSET_VERSION = "20261231a";
 
 const DICTS = { id: idDict };
 const pendingLoads = new Map();
