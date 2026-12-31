@@ -3725,13 +3725,7 @@ import { createPresenceTracker } from "./presence.js";
         const hasVoucherDiscount = Boolean(
           activeCatalogVoucher?.valid && ip && Number(ip.voucherDiscountIdr) > 0
         );
-        const eventPct = ip ? Number(ip.hiveEventDiscountPercent) || 0 : 0;
-        const storePct = ip ? Number(ip.storeDiscountPercent) || 0 : 0;
         const totalSavePct = ip ? Number(ip.totalSavedPercent) || 0 : 0;
-        const stackedBadgeText =
-          eventPct > 0 && storePct > 0
-            ? `-${eventPct}%+${storePct}%`
-            : `-${eventPct}%`;
         const officialFormatted = ip
           ? formatServerMoney(ip.officialTotalDisplay, ip.currency)
           : formatIdrExact(item.price);
@@ -3743,7 +3737,7 @@ import { createPresenceTracker } from "./presence.js";
         const fallbackIconHtml = `<div class="${item.imageUrl ? "hidden " : ""}w-11 h-11 rounded-lg bg-[#0C1A35] border border-[#254B8C]/60 flex items-center justify-center font-mono text-[11px] font-black text-sky-300">${escapeHtml(badge.label)}</div>`;
         const artworkHtml = item.imageUrl
           ? isBanner
-            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="240" height="135" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}<div class="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-slate-950/75 via-slate-950/25 to-transparent"></div>`
+            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="240" height="135" class="zwush-banner-img w-full h-full object-cover" onerror="this.classList.add('hidden');this.parentElement.classList.remove('zwush-stage-banner');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
             : `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(cardTitle)}" loading="lazy" decoding="async" width="64" height="64" class="zwush-item-img w-12 h-12 object-contain" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');" />${fallbackIconHtml}`
           : fallbackIconHtml;
         const slideAria = tr("hiveSaleSlideAria", {
@@ -3762,8 +3756,6 @@ import { createPresenceTracker } from "./presence.js";
           >
             <div class="min-w-0">
               <div class="relative h-[74px] rounded-lg zwush-item-stage ${isBanner ? "zwush-stage-banner" : "p-2"} border border-[#15284D] flex items-center justify-center overflow-hidden">
-                <span class="zwush-stage-pill absolute top-1.5 left-1.5 z-10 px-1 py-0.5 rounded border font-mono text-[8px] font-extrabold leading-none ${badge.cls}">${escapeHtml(badge.label)}</span>
-                <span class="zwush-sale-card-badge absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded font-mono text-[9px] font-black leading-none">${stackedBadgeText}</span>
                 ${artworkHtml}
               </div>
 
