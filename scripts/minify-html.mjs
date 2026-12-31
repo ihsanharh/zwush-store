@@ -1,9 +1,32 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const SRC_HTML = path.join(ROOT, "src", "index.html");
 const OUT_HTML = path.join(ROOT, "public", "index.html");
+
+function getAssetHash(relPublicPath) {
+  const fullPath = path.join(ROOT, "public", relPublicPath);
+  if (!existsSync(fullPath)) return null;
+  const buf = readFileSync(fullPath);
+  return createHash("sha256").update(buf).digest("hex").slice(0, 10);
+}
+
+function stampImmutableAssetVersions(html) {
+  const assets = ["app.min.css", "i18n.js", "app.js"];
+  let stamped = html;
+  const summary = [];
+  for (const asset of assets) {
+    const hash = getAssetHash(asset);
+    if (!hash) continue;
+    const escaped = asset.replace(/\./g, "\\.");
+    const re = new RegExp(`(\\./${escaped})(?:\\?v=[^"'\\s>]+)?`, "g");
+    stamped = stamped.replace(re, `$1?v=${hash}`);
+    summary.push(`${asset}?v=${hash}`);
+  }
+  return { html: stamped, summary };
+}
 
 const BLOCK_OR_STRUCTURAL_TAG =
   /^(?:!doctype|html|head|body|meta|link|title|script|noscript|style|header|footer|main|nav|section|article|aside|div|form|fieldset|table|thead|tbody|tfoot|tr|th|td|ul|ol|li|dl|dt|dd|h[1-6]|p|hr|br|svg|g|path|rect|polygon|circle|ellipse|line|polyline|defs|lineargradient|stop|picture|source|img|input|label|canvas)$/i;
@@ -92,12 +115,13 @@ function minifyHtmlSafe(input) {
 }
 
 const raw = readFileSync(SRC_HTML, "utf8");
-const minified = minifyHtmlSafe(raw);
+const { html: stamped, summary: stampedSummary } = stampImmutableAssetVersions(raw);
+const minified = minifyHtmlSafe(stamped);
 writeFileSync(OUT_HTML, minified, "utf8");
 
 const rawBytes = Buffer.byteLength(raw, "utf8");
 const minBytes = Buffer.byteLength(minified, "utf8");
 const saved = rawBytes - minBytes;
 console.log(
-  `[build:html] public/index.html ${minBytes.toLocaleString()} B (saved ${saved.toLocaleString()} B / ${((saved / rawBytes) * 100).toFixed(1)}%)`
+  `[build:html] public/index.html ${minBytes.toLocaleString()} B (saved ${saved.toLocaleString()} B / ${((saved / rawBytes) * 100).toFixed(1)}%) [${stampedSummary.join(", ")}]`
 );
